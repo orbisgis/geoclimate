@@ -158,7 +158,7 @@ RSU (the building heights being weighted by the building areas)
 **Method**: By default, the indicator of variability is the Standard
 Deviation (STD) defined as:
 
-→ SUM(Bu_Area*(Bu_Wall_Height - AVG_HEIGHT_ROOF)^2)) / SUM (Bu_Area)
+→ SQRT (SUM (Bu_Area*(Bu_Wall_Height - AVG_HEIGHT_ROOF)^2)) / SUM (Bu_Area))
 
 BUILDING_HEIGHT
 -------------------
@@ -181,7 +181,7 @@ The second:
 **Description**: Standard deviation building’s roof height within the
 grid cell
 
-**Method**: SUM((Bu_Roof_Height - AVG_HEIGHT_ROOF)^2)) / NB_Building
+**Method**: SQRT (SUM((Bu_Roof_Height - AVG_HEIGHT_ROOF)^2)) / NB_Building)
 
 BUILDING_SURFACE_DENSITY
 ----------------------------
