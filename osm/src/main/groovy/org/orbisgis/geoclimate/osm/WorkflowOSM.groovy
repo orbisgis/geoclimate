@@ -808,6 +808,8 @@ def extractProcessingParameters(def processing_parameters) throws Exception {
                                   surface_hydro      : 2500f,
                                   surface_urban_areas: 10f,
                                   snappingTolerance  : 0.01f,
+                                  hole_max_area      : 5000f,
+                                  hole_max_water_fraction: 0.9f,
                                   mapOfWeights       : ["sky_view_factor"             : 4,
                                                         "aspect_ratio"                : 3,
                                                         "building_surface_fraction"   : 8,
@@ -870,6 +872,21 @@ def extractProcessingParameters(def processing_parameters) throws Exception {
             Float surface_urbanAreasP = Geoindicators.DataUtils.asFloat(rsu_indicators.surface_urban_areas)
             if (surface_urbanAreasP!=null) {
                 rsu_indicators_default.surface_urban_areas = surface_urbanAreasP
+            }
+
+            def hole_max_areaP = Geoindicators.DataUtils.asFloat(rsu_indicators.hole_max_area)
+            if (hole_max_areaP!=null) {
+                if (hole_max_areaP < 0) {
+                    throw new Exception("The hole_max_area parameter must be greater than or equal to 0")
+                }
+                rsu_indicators_default.hole_max_area = hole_max_areaP
+            }
+            def hole_max_water_fractionP = Geoindicators.DataUtils.asFloat(rsu_indicators.hole_max_water_fraction)
+            if (hole_max_water_fractionP!=null) {
+                if (hole_max_water_fractionP < 0 || hole_max_water_fractionP > 1) {
+                    throw new Exception("The hole_max_water_fraction parameter must be between 0 and 1")
+                }
+                rsu_indicators_default.hole_max_water_fraction = hole_max_water_fractionP
             }
 
             def rsu_cleanP = rsu_indicators.rsu_clean

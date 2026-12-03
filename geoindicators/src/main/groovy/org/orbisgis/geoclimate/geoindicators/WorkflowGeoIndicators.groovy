@@ -971,7 +971,9 @@ Map computeTypologyIndicators(JdbcDataSource datasource, String building_indicat
  * @param prefixName A prefix used to name the output table
  * @param rsu_clean optional method used to clean the RSU after their creation (null by default).
  * "removeNarrowRSU" : the long or strangely shaped RSU are merged with their neighbours
- * *
+ * @param holeMaxArea maximum inscribed circle area toe remove a RSU hole lower (default 5000 m²). Set 0 to disable the merging.
+ * @param holeMaxWaterFraction TSU hole with water fraction lower than this value is merged (default 0.9)
+ *
  * @param datasource A connection to a database
  * @param indicatorUse The use defined for the indicator. Depending on this use, only a part of the indicators could
  * be calculated (default is all indicators : ["LCZ", "UTRF", "TEB"])
@@ -988,7 +990,8 @@ Map createUnitsOfAnalysis(JdbcDataSource datasource, String zone, String zone_ex
                           double surface_hydro, double surface_urban_areas,
                           double snappingTolerance,boolean clip=true,
                           List indicatorUse = ["LCZ", "UTRF", "TEB"],  String prefixName = "",
-                          String rsu_clean = null) throws Exception {
+                          String rsu_clean = null, double holeMaxArea = 5000d,
+                          double holeMaxWaterFraction = 0.9d) throws Exception {
     info "Create the spatial units..."
     def idRsu = "id_rsu"
     def tablesToDrop = []
@@ -997,7 +1000,7 @@ Map createUnitsOfAnalysis(JdbcDataSource datasource, String zone, String zone_ex
         rsu = Geoindicators.SpatialUnits.createTSU(datasource, zone_extended, road, rail,
                 vegetation, water,
                 sea_land_mask, urban_areas, surface_vegetation,
-                surface_hydro, surface_urban_areas, prefixName)
+                surface_hydro, surface_urban_areas, prefixName,holeMaxArea, holeMaxWaterFraction)
         // Clean the RSU if a method is set
         if (rsu_clean == "removeNarrowRSU") {
             String rsuWithoutLong = Geoindicators.SpatialUnits.removeNarrowRSU(datasource, rsu, water,
@@ -1086,7 +1089,10 @@ Map getParameters() {
             "surface_vegetation"               : 10000f,
             "surface_hydro"                    : 2500f,
             "surface_urban_areas"              : 10000f,
-            "snappingTolerance"                : 0.01f, "indicatorUse": ["LCZ", "UTRF", "TEB"],
+            "hole_max_area"                    : 5000f,
+            "hole_max_water_fraction"          : 0.9f,
+            "snappingTolerance"                : 0.01f,
+            "indicatorUse": ["LCZ", "UTRF", "TEB"],
             "mapOfWeights"                     : ["sky_view_factor"             : 1, "aspect_ratio": 1, "building_surface_fraction": 1,
                                                   "impervious_surface_fraction" : 1, "pervious_surface_fraction": 1,
                                                   "height_of_roughness_elements": 1, "terrain_roughness_length": 1],
@@ -1266,6 +1272,8 @@ Map computeAllGeoIndicators(JdbcDataSource datasource, String zone, String zone_
     def indicatorUse = inputParameters.indicatorUse
     def clipGeom = inputParameters.clip
     String rsu_clean = inputParameters.rsu_clean
+    def holeMaxArea = inputParameters.hole_max_area
+    def holeMaxWaterFraction = inputParameters.hole_max_water_fraction
     def nb_building_updated = 0
     //Estimate height
     if (inputParameters.buildingHeightModelName && datasource.getRowCount(buildingEstimateTableName) > 0) {
@@ -1283,7 +1291,7 @@ Map computeAllGeoIndicators(JdbcDataSource datasource, String zone, String zone_
                 sea_land_mask, urban_areas, rsuTable,
                 surface_vegetation, surface_hydro, surface_urban_areas,
                 snappingTolerance,
-                buildingHeightModelName, clipGeom, prefixName, rsu_clean)
+                buildingHeightModelName, clipGeom, prefixName, rsu_clean,holeMaxArea, holeMaxWaterFraction)
         if (!estimHeight) {
             throw new Exception("Cannot estimate building height")
         } else {
@@ -1325,7 +1333,7 @@ Map computeAllGeoIndicators(JdbcDataSource datasource, String zone, String zone_
                     water, sea_land_mask, "", rsuTable,
                     surface_vegetation,
                     surface_hydro, surface_urban_areas, snappingTolerance,false,indicatorUse,
-                    prefixName, rsu_clean)
+                    prefixName, rsu_clean,holeMaxArea, holeMaxWaterFraction)
             buildingForGeoCalc = spatialUnitsForCalc.building
             blocksForGeoCalc = spatialUnitsForCalc.block
             rsuForGeoCalc = spatialUnitsForCalc.rsu
@@ -1371,7 +1379,7 @@ Map computeAllGeoIndicators(JdbcDataSource datasource, String zone, String zone_
                 water, sea_land_mask, "", rsuTable,
                 surface_vegetation,
                 surface_hydro, surface_urban_areas, snappingTolerance,clipGeom,indicatorUse,
-                prefixName, rsu_clean)
+                prefixName, rsu_clean,holeMaxArea, holeMaxWaterFraction)
         def relationBuildings = spatialUnits.building
         def relationBlocks = spatialUnits.block
         rsuTable = spatialUnits.rsu
@@ -1404,7 +1412,8 @@ Map estimateBuildingHeight(JdbcDataSource datasource, String zone, String zone_e
                            String building_estimate, String sea_land_mask, String urban_areas, String rsu,
                            double surface_vegetation, double surface_hydro, double surface_urban_areas,
                            double snappingTolerance, String buildingHeightModelName,
-                           boolean clipGeom, String prefixName = "", String rsu_clean = null) throws Exception {
+                           boolean clipGeom, String prefixName = "", String rsu_clean = null,
+                           double holeMaxArea = 5000d, double holeMaxWaterFraction = 0.9d) throws Exception {
     if (!building_estimate) {
         throw new IllegalArgumentException("To estimate the building height a table that contains the list of building to estimate must be provided")
     }
@@ -1419,7 +1428,7 @@ Map estimateBuildingHeight(JdbcDataSource datasource, String zone, String zone_e
             building, road, rail, vegetation,
             water, sea_land_mask, urban_areas, rsu,
             surface_vegetation, surface_hydro, surface_urban_areas, snappingTolerance,clipGeom,["UTRF"],
-            prefixName, rsu_clean)
+            prefixName, rsu_clean,rsu_clean, holeMaxArea, holeMaxWaterFraction)
     def relationBuildings = spatialUnits.building
     def relationBlocks = spatialUnits.block
     def rsuTable = spatialUnits.rsu
