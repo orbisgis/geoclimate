@@ -384,7 +384,7 @@ STD_HEIGHT_ROOF
 
 **Method**: By default, the indicator of variability is the Standard Deviation (STD) defined as:
 
-→ ``SUM((Bu_Roof_Height - AVG_HEIGHT_ROOF)^2)) / NB_Building``
+→ ``SQRT( SUM((Bu_Roof_Height - AVG_HEIGHT_ROOF)^2))) / NB_Building``
 
 STD_HEIGHT_ROOF_AREA_WEIGHTED
 -----------------------------
@@ -393,7 +393,7 @@ STD_HEIGHT_ROOF_AREA_WEIGHTED
 
 **Method**: By default, the indicator of variability is the Standard Deviation (STD) defined as:
 
-→ ``SUM(Bu_Area*(Bu_Roof_Height - AVG_HEIGHT_ROOF_AREA_WEIGHTED)^2)) / SUM (Bu_Area)``
+→ ``SQRT (SUM(Bu_Area*(Bu_Roof_Height - AVG_HEIGHT_ROOF_AREA_WEIGHTED)^2)) / SUM (Bu_Area))``
 
 VEGETATION_FRACTION_URB
 -----------------------
