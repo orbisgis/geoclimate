@@ -997,7 +997,7 @@ Map createUnitsOfAnalysis(JdbcDataSource datasource, String zone, String zone_ex
     def tablesToDrop = []
     if (!rsu) {
         // Create the RSU
-        rsu = Geoindicators.SpatialUnits.createTSU(datasource, zone_extended, road, rail,
+        rsu = Geoindicators.SpatialUnits.createTSU(datasource, zone_extended, 1d, road, rail,
                 vegetation, water,
                 sea_land_mask, urban_areas, surface_vegetation,
                 surface_hydro, surface_urban_areas, prefixName,holeMaxArea, holeMaxWaterFraction)
@@ -1428,7 +1428,7 @@ Map estimateBuildingHeight(JdbcDataSource datasource, String zone, String zone_e
             building, road, rail, vegetation,
             water, sea_land_mask, urban_areas, rsu,
             surface_vegetation, surface_hydro, surface_urban_areas, snappingTolerance,clipGeom,["UTRF"],
-            prefixName, rsu_clean,rsu_clean, holeMaxArea, holeMaxWaterFraction)
+            prefixName, rsu_clean, holeMaxArea, holeMaxWaterFraction)
     def relationBuildings = spatialUnits.building
     def relationBlocks = spatialUnits.block
     def rsuTable = spatialUnits.rsu
