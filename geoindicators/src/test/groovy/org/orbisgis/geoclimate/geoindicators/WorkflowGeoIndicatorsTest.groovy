@@ -195,22 +195,22 @@ class WorkflowGeoIndicatorsTest {
                 inputTableNames.buildingTable, inputTableNames.roadTable,
                 inputTableNames.railTable, inputTableNames.vegetationTable,
                 inputTableNames.hydrographicTable, "", "", "", "", "",
-                ["indicatorUse": indicatorUse, svfSimplified: false], prefixName)
+                ["indicatorUse": indicatorUse, svfSimplified: false,"hole_max_area" : 0f], prefixName)
 
         assertNotNull(geoIndicatorsCompute_i)
         checkRSUIndicators(datasource, geoIndicatorsCompute_i.rsu_indicators, [
-                "road_fraction"                                                                 : 208,
-                "building_fraction"                                                             : 57,
-                "high_vegetation_fraction"                                                      : 16,
+                "road_fraction"                                                                 : 89,
+                "building_fraction"                                                             : 29,
+                "high_vegetation_fraction"                                                      : 4,
                 "high_vegetation_water_permanent_fraction + high_vegetation_water_intermittent_fraction": 0,
-                "high_vegetation_building_fraction"                                             : 2,
-                "high_vegetation_low_vegetation_fraction"                                       : 1,
-                "high_vegetation_road_fraction"                                                 : 9,
+                "high_vegetation_building_fraction"                                             : 1,
+                "high_vegetation_low_vegetation_fraction"                                       : 0,
+                "high_vegetation_road_fraction"                                                 : 4,
                 "high_vegetation_impervious_fraction"                                           : 0,
-                "water_permanent_fraction + water_intermittent_fraction"                        : 5,
-                "low_vegetation_fraction"                                                       : 40,
+                "water_permanent_fraction + water_intermittent_fraction"                        : 2,
+                "low_vegetation_fraction"                                                       : 18,
                 "impervious_fraction"                                                           : 0],
-                232)
+                104)
         assertEquals(listUrbTyp.Bu.sort(), datasource.getColumnNames(geoIndicatorsCompute_i.building_indicators).sort())
         assertEquals(listUrbTyp.Bl.sort(), datasource.getColumnNames(geoIndicatorsCompute_i.block_indicators).sort())
 
@@ -271,22 +271,24 @@ class WorkflowGeoIndicatorsTest {
                 inputTableNames.railTable, inputTableNames.vegetationTable,
                 inputTableNames.hydrographicTable, "",
                 "", "", "", "",
-                ["indicatorUse": indicatorUse, svfSimplified: false, "utrfModelName": "UTRF_BDTOPO_V2_RF_2_2.model"], prefixName)
+                ["indicatorUse": indicatorUse, svfSimplified: false, "utrfModelName": "UTRF_BDTOPO_V2_RF_2_2.model","hole_max_area" : 0f], prefixName)
         assertNotNull(geoIndicatorsCompute_i)
 
         checkRSUIndicators(datasource, geoIndicatorsCompute_i.rsu_indicators, [
-                "road_fraction"                                                                 : 208,
-                "building_fraction"                                                             : 57,
-                "high_vegetation_fraction"                                                      : 16,
+                "road_fraction"                                                                 : 89,
+                "building_fraction"                                                             : 29,
+                "high_vegetation_fraction"                                                      : 4,
                 "high_vegetation_water_permanent_fraction + high_vegetation_water_intermittent_fraction": 0,
-                "high_vegetation_building_fraction"                                             : 2,
-                "high_vegetation_low_vegetation_fraction"                                       : 1,
-                "high_vegetation_road_fraction"                                                 : 9,
+                "high_vegetation_building_fraction"                                             : 1,
+                "high_vegetation_low_vegetation_fraction"                                       : 0,
+                "high_vegetation_road_fraction"                                                 : 4,
                 "high_vegetation_impervious_fraction"                                           : 0,
-                "water_permanent_fraction + water_intermittent_fraction"                        : 5,
-                "low_vegetation_fraction"                                                       : 40,
+                "water_permanent_fraction + water_intermittent_fraction"                        : 2,
+                "low_vegetation_fraction"                                                       : 18,
                 "impervious_fraction"                                                           : 0],
-                232)
+                104)
+
+
 
         if (indicatorUse.contains("UTRF")) {
             assertEquals(listUrbTyp.Bu.sort(), datasource.getColumnNames(geoIndicatorsCompute_i.building_indicators).sort())
@@ -358,22 +360,22 @@ class WorkflowGeoIndicatorsTest {
                 inputTableNames.buildingTable, inputTableNames.roadTable,
                 inputTableNames.railTable, inputTableNames.vegetationTable,
                 inputTableNames.hydrographicTable, "", "",
-                "", "", "", ["indicatorUse": indicatorUse, svfSimplified: false], prefixName)
+                "", "", "", ["indicatorUse": indicatorUse, svfSimplified: false,"hole_max_area" : 0f], prefixName)
         assertNotNull(geoIndicatorsCompute_i)
 
         checkRSUIndicators(datasource, geoIndicatorsCompute_i.rsu_indicators, [
-                "road_fraction"                                                                 : 208,
-                "building_fraction"                                                             : 57,
-                "high_vegetation_fraction"                                                      : 16,
+                "road_fraction"                                                                 : 89,
+                "building_fraction"                                                             : 29,
+                "high_vegetation_fraction"                                                      : 4,
                 "high_vegetation_water_permanent_fraction + high_vegetation_water_intermittent_fraction": 0,
-                "high_vegetation_building_fraction"                                             : 2,
-                "high_vegetation_low_vegetation_fraction"                                       : 1,
-                "high_vegetation_road_fraction"                                                 : 9,
+                "high_vegetation_building_fraction"                                             : 1,
+                "high_vegetation_low_vegetation_fraction"                                       : 0,
+                "high_vegetation_road_fraction"                                                 : 4,
                 "high_vegetation_impervious_fraction"                                           : 0,
-                "water_permanent_fraction + water_intermittent_fraction"                        : 5,
-                "low_vegetation_fraction"                                                       : 40,
+                "water_permanent_fraction + water_intermittent_fraction"                        : 2,
+                "low_vegetation_fraction"                                                       : 18,
                 "impervious_fraction"                                                           : 0],
-                232)
+                104)
 
         if (indicatorUse.contains("UTRF")) {
             assertEquals(listUrbTyp.Bu.sort(), datasource.getColumnNames(geoIndicatorsCompute_i.building_indicators).sort())
@@ -412,22 +414,23 @@ class WorkflowGeoIndicatorsTest {
                 inputTableNames.buildingTable, inputTableNames.roadTable,
                 inputTableNames.railTable, inputTableNames.vegetationTable,
                 inputTableNames.hydrographicTable, "",
-                "", "", "", "", ["indicatorUse": indicatorUse, svfSimplified: false], prefixName)
+                "", "", "", "",
+                ["indicatorUse": indicatorUse, svfSimplified: false,"hole_max_area" : 0f], prefixName)
         assertNotNull(geoIndicatorsCompute_i)
 
         checkRSUIndicators(datasource, geoIndicatorsCompute_i.rsu_indicators, [
-                "road_fraction"                                                                 : 208,
-                "building_fraction"                                                             : 57,
-                "high_vegetation_fraction"                                                      : 16,
+                "road_fraction"                                                                 : 89,
+                "building_fraction"                                                             : 29,
+                "high_vegetation_fraction"                                                      : 4,
                 "high_vegetation_water_permanent_fraction + high_vegetation_water_intermittent_fraction": 0,
-                "high_vegetation_building_fraction"                                             : 2,
-                "high_vegetation_low_vegetation_fraction"                                       : 1,
-                "high_vegetation_road_fraction"                                                 : 9,
+                "high_vegetation_building_fraction"                                             : 1,
+                "high_vegetation_low_vegetation_fraction"                                       : 0,
+                "high_vegetation_road_fraction"                                                 : 4,
                 "high_vegetation_impervious_fraction"                                           : 0,
-                "water_permanent_fraction + water_intermittent_fraction"                        : 5,
-                "low_vegetation_fraction"                                                       : 40,
+                "water_permanent_fraction + water_intermittent_fraction"                        : 2,
+                "low_vegetation_fraction"                                                       : 18,
                 "impervious_fraction"                                                           : 0],
-                232)
+                104)
 
         if (indicatorUse.contains("UTRF")) {
             assertEquals(listUrbTyp.Bu.sort(), datasource.getColumnNames(geoIndicatorsCompute_i.building_indicators).sort())
@@ -465,22 +468,23 @@ class WorkflowGeoIndicatorsTest {
                 inputTableNames.buildingTable, inputTableNames.roadTable,
                 inputTableNames.railTable, inputTableNames.vegetationTable,
                 inputTableNames.hydrographicTable, "",
-                "", "", "", "", ["indicatorUse": indicatorUse, svfSimplified: false], prefixName)
+                "", "", "", "",
+                ["indicatorUse": indicatorUse, svfSimplified: false,"hole_max_area" : 0f], prefixName)
         assertNotNull(geoIndicatorsCompute_i)
 
         checkRSUIndicators(datasource, geoIndicatorsCompute_i.rsu_indicators, [
-                "road_fraction"                                                                 : 208,
-                "building_fraction"                                                             : 57,
-                "high_vegetation_fraction"                                                      : 16,
+                "road_fraction"                                                                 : 89,
+                "building_fraction"                                                             : 29,
+                "high_vegetation_fraction"                                                      : 4,
                 "high_vegetation_water_permanent_fraction + high_vegetation_water_intermittent_fraction": 0,
-                "high_vegetation_building_fraction"                                             : 2,
-                "high_vegetation_low_vegetation_fraction"                                       : 1,
-                "high_vegetation_road_fraction"                                                 : 9,
+                "high_vegetation_building_fraction"                                             : 1,
+                "high_vegetation_low_vegetation_fraction"                                       : 0,
+                "high_vegetation_road_fraction"                                                 : 4,
                 "high_vegetation_impervious_fraction"                                           : 0,
-                "water_permanent_fraction + water_intermittent_fraction"                        : 5,
-                "low_vegetation_fraction"                                                       : 40,
+                "water_permanent_fraction + water_intermittent_fraction"                        : 2,
+                "low_vegetation_fraction"                                                       : 18,
                 "impervious_fraction"                                                           : 0],
-                232)
+                104)
 
         if (indicatorUse.contains("UTRF")) {
             assertEquals(listUrbTyp.Bu.sort(), datasource.getColumnNames(geoIndicatorsCompute_i.building_indicators).sort())
@@ -520,23 +524,23 @@ class WorkflowGeoIndicatorsTest {
                         inputTableNames.railTable, inputTableNames.vegetationTable,
                         inputTableNames.hydrographicTable, "", "", "",
                         "", "",
-                        ["indicatorUse": indicatorUse, "svfSimplified": false],
+                        ["indicatorUse": indicatorUse, "svfSimplified": false,"hole_max_area" : 0f],
                         prefixName)
         assertNotNull(geoIndicatorsCompute_i)
 
         checkRSUIndicators(datasource, geoIndicatorsCompute_i.rsu_indicators, [
-                "road_fraction"                                                                 : 208,
-                "building_fraction"                                                             : 57,
-                "high_vegetation_fraction"                                                      : 16,
+                "road_fraction"                                                                 : 89,
+                "building_fraction"                                                             : 29,
+                "high_vegetation_fraction"                                                      : 4,
                 "high_vegetation_water_permanent_fraction + high_vegetation_water_intermittent_fraction": 0,
-                "high_vegetation_building_fraction"                                             : 2,
-                "high_vegetation_low_vegetation_fraction"                                       : 1,
-                "high_vegetation_road_fraction"                                                 : 9,
+                "high_vegetation_building_fraction"                                             : 1,
+                "high_vegetation_low_vegetation_fraction"                                       : 0,
+                "high_vegetation_road_fraction"                                                 : 4,
                 "high_vegetation_impervious_fraction"                                           : 0,
-                "water_permanent_fraction + water_intermittent_fraction"                        : 5,
-                "low_vegetation_fraction"                                                       : 40,
+                "water_permanent_fraction + water_intermittent_fraction"                        : 2,
+                "low_vegetation_fraction"                                                       : 18,
                 "impervious_fraction"                                                           : 0],
-                232)
+                104)
 
         if (indicatorUse.contains("UTRF")) {
             assertEquals(listUrbTyp.Bu.sort(), datasource.getColumnNames(geoIndicatorsCompute_i.building_indicators).sort())
@@ -574,22 +578,23 @@ class WorkflowGeoIndicatorsTest {
                 inputTableNames.buildingTable, inputTableNames.roadTable,
                 inputTableNames.railTable, inputTableNames.vegetationTable,
                 inputTableNames.hydrographicTable, "",
-                "", "", "", "", ["indicatorUse": indicatorUse, svfSimplified: false], prefixName)
+                "", "", "", "",
+                ["indicatorUse": indicatorUse, svfSimplified: false,"hole_max_area" : 0f], prefixName)
         assertNotNull(geoIndicatorsCompute_i)
 
         checkRSUIndicators(datasource, geoIndicatorsCompute_i.rsu_indicators, [
-                "road_fraction"                                                                 : 208,
-                "building_fraction"                                                             : 57,
-                "high_vegetation_fraction"                                                      : 16,
+                "road_fraction"                                                                 : 89,
+                "building_fraction"                                                             : 29,
+                "high_vegetation_fraction"                                                      : 4,
                 "high_vegetation_water_permanent_fraction + high_vegetation_water_intermittent_fraction": 0,
-                "high_vegetation_building_fraction"                                             : 2,
-                "high_vegetation_low_vegetation_fraction"                                       : 1,
-                "high_vegetation_road_fraction"                                                 : 9,
+                "high_vegetation_building_fraction"                                             : 1,
+                "high_vegetation_low_vegetation_fraction"                                       : 0,
+                "high_vegetation_road_fraction"                                                 : 4,
                 "high_vegetation_impervious_fraction"                                           : 0,
-                "water_permanent_fraction + water_intermittent_fraction"                        : 5,
-                "low_vegetation_fraction"                                                       : 40,
+                "water_permanent_fraction + water_intermittent_fraction"                        : 2,
+                "low_vegetation_fraction"                                                       : 18,
                 "impervious_fraction"                                                           : 0],
-                232)
+                104)
 
         def expectListRsuTempo = listColBasic + listColCommon
         expectListRsuTempo = (expectListRsuTempo + indicatorUse.collect { listNames[it] }).flatten()
@@ -664,10 +669,12 @@ class WorkflowGeoIndicatorsTest {
                            Integer expectedRsuCount = null) {
         if (expectedRsuCount != null) {
             assertEquals(expectedRsuCount, datasource.getRowCount(rsuIndicatorsTableName), "Number of RSU")
+            //println(datasource.getRowCount(rsuIndicatorsTableName))
         }
         expectedCounts.each { key, expected ->
             def count = datasource.firstRow("SELECT COUNT(*) AS NB FROM $rsuIndicatorsTableName WHERE $key > 0".toString()).NB
             assertEquals(expected, count, "Number of RSU where $key > 0")
+            //println("\"$key\" : " + expected + ",")
         }
     }
 
