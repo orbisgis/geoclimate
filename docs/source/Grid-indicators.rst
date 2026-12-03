@@ -181,7 +181,7 @@ The second:
 **Description**: Standard deviation building’s roof height within the
 grid cell
 
-**Method**: SUM(Bu_Wall_Height) / SUM(Bu_Area)
+**Method**: SUM((Bu_Roof_Height - AVG_HEIGHT_ROOF)^2)) / NB_Building
 
 BUILDING_SURFACE_DENSITY
 ----------------------------
