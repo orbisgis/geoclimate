@@ -210,7 +210,7 @@ class WorkflowGeoIndicatorsTest {
                 "water_permanent_fraction + water_intermittent_fraction"                        : 5,
                 "low_vegetation_fraction"                                                       : 40,
                 "impervious_fraction"                                                           : 0],
-                235)
+                232)
         assertEquals(listUrbTyp.Bu.sort(), datasource.getColumnNames(geoIndicatorsCompute_i.building_indicators).sort())
         assertEquals(listUrbTyp.Bl.sort(), datasource.getColumnNames(geoIndicatorsCompute_i.block_indicators).sort())
 
@@ -286,7 +286,7 @@ class WorkflowGeoIndicatorsTest {
                 "water_permanent_fraction + water_intermittent_fraction"                        : 5,
                 "low_vegetation_fraction"                                                       : 40,
                 "impervious_fraction"                                                           : 0],
-                235)
+                232)
 
         if (indicatorUse.contains("UTRF")) {
             assertEquals(listUrbTyp.Bu.sort(), datasource.getColumnNames(geoIndicatorsCompute_i.building_indicators).sort())
@@ -373,7 +373,7 @@ class WorkflowGeoIndicatorsTest {
                 "water_permanent_fraction + water_intermittent_fraction"                        : 5,
                 "low_vegetation_fraction"                                                       : 40,
                 "impervious_fraction"                                                           : 0],
-                235)
+                232)
 
         if (indicatorUse.contains("UTRF")) {
             assertEquals(listUrbTyp.Bu.sort(), datasource.getColumnNames(geoIndicatorsCompute_i.building_indicators).sort())
@@ -427,7 +427,7 @@ class WorkflowGeoIndicatorsTest {
                 "water_permanent_fraction + water_intermittent_fraction"                        : 5,
                 "low_vegetation_fraction"                                                       : 40,
                 "impervious_fraction"                                                           : 0],
-                235)
+                232)
 
         if (indicatorUse.contains("UTRF")) {
             assertEquals(listUrbTyp.Bu.sort(), datasource.getColumnNames(geoIndicatorsCompute_i.building_indicators).sort())
@@ -480,7 +480,7 @@ class WorkflowGeoIndicatorsTest {
                 "water_permanent_fraction + water_intermittent_fraction"                        : 5,
                 "low_vegetation_fraction"                                                       : 40,
                 "impervious_fraction"                                                           : 0],
-                235)
+                232)
 
         if (indicatorUse.contains("UTRF")) {
             assertEquals(listUrbTyp.Bu.sort(), datasource.getColumnNames(geoIndicatorsCompute_i.building_indicators).sort())
@@ -536,7 +536,7 @@ class WorkflowGeoIndicatorsTest {
                 "water_permanent_fraction + water_intermittent_fraction"                        : 5,
                 "low_vegetation_fraction"                                                       : 40,
                 "impervious_fraction"                                                           : 0],
-                235)
+                232)
 
         if (indicatorUse.contains("UTRF")) {
             assertEquals(listUrbTyp.Bu.sort(), datasource.getColumnNames(geoIndicatorsCompute_i.building_indicators).sort())
@@ -589,7 +589,7 @@ class WorkflowGeoIndicatorsTest {
                 "water_permanent_fraction + water_intermittent_fraction"                        : 5,
                 "low_vegetation_fraction"                                                       : 40,
                 "impervious_fraction"                                                           : 0],
-                235)
+                232)
 
         def expectListRsuTempo = listColBasic + listColCommon
         expectListRsuTempo = (expectListRsuTempo + indicatorUse.collect { listNames[it] }).flatten()

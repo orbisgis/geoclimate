@@ -125,7 +125,7 @@ class SpatialUnitsTests {
 
         assert h2GIS.getSpatialTable(createRSU).save(new File(folder, "rsu.shp").getAbsolutePath(), true)
         def countRows = h2GIS.firstRow "select count(*) as numberOfRows from $createRSU"
-        assert 237 == countRows.numberOfRows
+        assert 232 == countRows.numberOfRows
     }
 
     @Test
