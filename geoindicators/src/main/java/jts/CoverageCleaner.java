@@ -90,7 +90,7 @@ import org.locationtech.jts.util.IntArrayList;
  * <p>
  * The clean result is an array of polygonal geometries 
  * which match one-to-one with the input array.
- * A result item may be <tt>null</tt> if:
+ * A result item may be null if:
  * <ul>
  * <li>the input item is non-polygonal or empty
  * <li>the input item is so small it is snapped to collapse
@@ -113,7 +113,6 @@ import org.locationtech.jts.util.IntArrayList;
  * (this could also allow blocking polygons from being merge targets)
  * </ul>
  * 
- * @see CoverageValidator
  * @author Martin Davis
  *
  */
