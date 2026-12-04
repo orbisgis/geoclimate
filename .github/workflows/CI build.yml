@@ -38,6 +38,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '11'
+          cache: 'maven'
 
       # Build the project using
       #   - clean : clean up the workspace

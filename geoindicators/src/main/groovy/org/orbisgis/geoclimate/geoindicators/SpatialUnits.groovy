@@ -20,6 +20,7 @@
 package org.orbisgis.geoclimate.geoindicators
 
 import groovy.transform.BaseScript
+import jts.CoverageCleaner
 import org.h2.value.ValueDouble
 import org.h2.value.ValueGeometry
 import org.h2gis.functions.spatial.create.ST_MakeGrid
@@ -36,6 +37,7 @@ import java.sql.SQLException
 import static org.h2gis.network.functions.ST_ConnectedComponents.getConnectedComponents
 
 @BaseScript Geoindicators geoindicators
+
 
 /**
  * This process is used to create the Topographical Spatial Units used reference spatial units (RSU)
@@ -58,13 +60,17 @@ import static org.h2gis.network.functions.ST_ConnectedComponents.getConnectedCom
  * @param surface_urban_areas A double value to select the urban  areas.
  * Expressed in geometry unit of the urban_areas table, default 10000
  * @param prefixName A prefix used to name the output table
+ * @param holeMaxArea The small TSU that fill a hole of another TSU are merged into it if the area of their
+ * maximum inscribed circle is lower than this value, default 5000. Set 0 to disable the merging.
+ * @param holeMaxWaterFraction These TSU are merged only if their water fraction is lower than this value, default 0.9
  *
  * @return A database table name and the name of the column ID
  */
 String createTSU(JdbcDataSource datasource, String zone,
                  double area = 1d, String road, String rail, String vegetation,
                  String water, String sea_land_mask, String urban_areas,
-                 double surface_vegetation, double surface_hydro, double surface_urban_areas, String prefixName) throws Exception {
+                 double surface_vegetation, double surface_hydro, double surface_urban_areas, String prefixName,
+                 double holeMaxArea = 5000d, double holeMaxWaterFraction = 0.9d) throws Exception {
 
     def tablesToDrop = []
     try {
@@ -79,11 +85,21 @@ String createTSU(JdbcDataSource datasource, String zone,
                 vegetation, water, sea_land_mask, urban_areas, surface_vegetation, surface_hydro, surface_urban_areas, prefixName)
 
         tablesToDrop << tsuDataPrepared
-        def outputTsuTableName = Geoindicators.SpatialUnits.createTSU(datasource, tsuDataPrepared,zone,
+        def tsuTableName = Geoindicators.SpatialUnits.createTSU(datasource, tsuDataPrepared,zone,
                 area, prefixName)
+        tablesToDrop << tsuTableName
         datasource.dropTable(tsuDataPrepared)
 
-        datasource.execute("""ALTER TABLE $outputTsuTableName RENAME TO $outputTableName;""")
+        // Merge the small hole TSU, that are not mainly water, into the TSU that contains them
+        def rsuTableName = tsuTableName
+        if (holeMaxArea > 0) {
+            rsuTableName = mergeHoleTSU(datasource, tsuTableName, water, holeMaxArea, holeMaxWaterFraction, prefixName)
+            // Dropped if an error occurs: once renamed, this name no longer exists
+            tablesToDrop << rsuTableName
+            datasource.dropTable(tsuTableName)
+        }
+
+        datasource.execute("""ALTER TABLE $rsuTableName RENAME TO $outputTableName;""")
 
         debug "Reference spatial units table created"
 
@@ -114,6 +130,7 @@ String createTSU(JdbcDataSource datasource, String inputTableName, String zone,
     debug "Creating the reference spatial units"
     // The name of the outputTableName is constructed
     def outputTableName = prefix prefixName, BASE_NAME
+    def tablesToDRop =[]
 
     if (!inputTableName) {
         throw new IllegalArgumentException("The input data to compute the TSU cannot be null or empty")
@@ -123,35 +140,65 @@ String createTSU(JdbcDataSource datasource, String inputTableName, String zone,
     if (area <= 0) {
         throw new IllegalArgumentException("The area value to filter the TSU must be greater to 0")
     }
+    // Create the polygons
+    def polygon_width_tolerance = 0.01
+    def bufferParams = "'quad_segs=2 endcap=flat join=mitre'"
+    def source_polygons_tsu = postfix("source_polygons_tsu")
+    tablesToDRop<<source_polygons_tsu
+    datasource.execute("""DROP TABLE IF EXISTS $source_polygons_tsu;
+        CREATE TABLE $source_polygons_tsu AS
+            SELECT $COLUMN_ID_NAME, the_geom
+            FROM (SELECT CAST((row_number() over()) as Integer) AS $COLUMN_ID_NAME,
+                         ST_BUFFER(ST_BUFFER(p.the_geom, -$polygon_width_tolerance, $bufferParams), $polygon_width_tolerance, $bufferParams) AS the_geom
+                  FROM ST_EXPLODE('(SELECT ST_POLYGONIZE(ST_UNION(ST_ACCUM(the_geom))) AS the_geom
+                                    FROM $inputTableName)') AS p
+                  WHERE ST_AREA(p.the_geom) > $area) AS foo
+            WHERE NOT ST_ISEMPTY(the_geom)""".toString())
+
+    // Kept only the polygons in the zone
     if (zone) {
-        datasource.createSpatialIndex(zone)
-        //Create the polygons from the TSU lines
-        datasource.execute(""" DROP TABLE IF EXISTS $outputTableName;
-        CREATE TABLE $outputTableName AS 
-            SELECT  $COLUMN_ID_NAME, THE_GEOM
-            FROM (SELECT   CAST((row_number() over()) as Integer) as  $COLUMN_ID_NAME,
-                            ST_BUFFER(ST_BUFFER(the_geom,-0.01, 'quad_segs=2 endcap=flat  join=mitre'),0.01, 'quad_segs=2 endcap=flat join=mitre') AS the_geom 
-                  FROM ST_EXPLODE('(SELECT ST_POLYGONIZE(ST_UNION(ST_ACCUM(the_geom))) AS the_geom 
-                                    FROM $inputTableName)') 
-                  WHERE st_area(the_geom) > $area)
-            WHERE NOT ST_ISEMPTY(the_geom)
-        """)
-    } else {
-        datasource """
-                    DROP TABLE IF EXISTS $outputTableName;
-                    CREATE TABLE $outputTableName AS 
-                        SELECT $COLUMN_ID_NAME, THE_GEOM
-                        FROM (SELECT    CAST((row_number() over()) as Integer)  AS $COLUMN_ID_NAME, 
-                                        ST_SETSRID(ST_BUFFER(ST_BUFFER(the_geom,-0.01, 2), 0.01, 2), $epsg) AS the_geom 
-                                FROM ST_EXPLODE('(SELECT ST_POLYGONIZE(ST_UNION(ST_ACCUM(the_geom))) AS the_geom 
-                                                  FROM $inputTableName)')
-                                WHERE st_area(the_geom) > $area)
-                        WHERE NOT ST_ISEMPTY(the_geom)""".toString()
+        datasource.createSpatialIndex(source_polygons_tsu, "the_geom")
+        def tsu_in_zone = postfix("tsu_in_zone")
+        datasource.execute("""DROP TABLE IF EXISTS $tsu_in_zone;
+            CREATE TABLE $tsu_in_zone AS
+                SELECT o.$COLUMN_ID_NAME, o.the_geom
+                FROM $source_polygons_tsu o, $zone z
+                WHERE o.the_geom && z.the_geom
+                AND ST_INTERSECTS(z.the_geom, ST_POINTONSURFACE(o.the_geom));
+            DROP TABLE IF EXISTS $source_polygons_tsu;
+            ALTER TABLE $tsu_in_zone RENAME TO $source_polygons_tsu;
+            """.toString())
+        tablesToDRop<<tsu_in_zone
     }
+
+    // Use CoverageCleaner to remove the gaps and snap the TSU
+    //    - the polygons are snapped and noded together, so neighbouring TSU share exactly the same edges,
+    //    - every gap narrower than 2 * polygon_width_tolerance (the removed thin parts) is merged
+    //      into the adjacent TSU with which it shares the longest border.
+    List<Geometry> opened = []
+    datasource.eachRow("SELECT the_geom FROM $source_polygons_tsu ORDER BY $COLUMN_ID_NAME".toString()) { row ->
+        opened << (row.the_geom as Geometry)
+    }
+    Geometry[] cleaned = opened ? CoverageCleaner.cleanGapWidth(opened as Geometry[], (2 * polygon_width_tolerance) as double) : new Geometry[0]
+
+    //Save the results in the output table
+    datasource.execute("""DROP TABLE IF EXISTS $outputTableName;
+        CREATE TABLE $outputTableName ($COLUMN_ID_NAME INTEGER, the_geom GEOMETRY${epsg > 0 ? "(GEOMETRY, $epsg)" : ""});
+        """.toString())
+    datasource.withBatch(1000, "INSERT INTO $outputTableName ($COLUMN_ID_NAME, the_geom) VALUES (?, ?)".toString()) { ps ->
+        int id = 1
+        for (Geometry geom : cleaned) {
+            if (geom == null || geom.isEmpty()) {
+                continue
+            }
+            geom.setSRID(epsg)
+            ps.addBatch([id++, geom])
+        }
+    }
+    datasource.dropTable(tablesToDRop)
     debug "Reference spatial units table created"
     return outputTableName
 }
-
 
 /**
  * This process is used to prepare the input abstract model
@@ -527,7 +574,6 @@ String spatialJoin(JdbcDataSource datasource, String sourceTable, String targetT
                                                     ST_INTERSECTS(a.$GEOMETRIC_COLUMN_SOURCE, b.$GEOMETRIC_COLUMN_TARGET);""".toString()
         }
     }
-
     debug "The spatial join have been performed between :  $sourceTable and $targetTable"
 
     return outputTableName
@@ -1210,5 +1256,107 @@ String buildSpatialJoin(JdbcDataSource datasource, String sourceTable, String id
 
     debug "The spatial join have been performed between :  $sourceTable and $targetTable"
 
+    return outputTableName
+}
+
+
+/**
+ * Merge the small hole TSU into the TSU that contains them.
+ *
+ *
+ * It is merged into its parent if the area of its maximum inscribed circle is lower than holeMaxArea,
+ * and if the water covers less than holeMaxWaterFraction of its area.
+ * A merged TSU takes along the TSU it contains:
+ * if A is in B, B in C, and B is merged into C, then A is merged into C too.
+ *
+ * @param datasource A connection to a database
+ * @param tsu The TSU table
+ * @param water The water table..
+ * @param holeMaxArea maximum inscribed circle area, default 5000
+ * @param holeMaxWaterFraction max water fraction, default 0.9
+ * @param prefixName A prefix used to name the output table
+ * @return The name of the table with the merged TSU
+ */
+String mergeHoleTSU(JdbcDataSource datasource, String tsu, String water,
+                    double holeMaxArea = 5000d, double holeMaxWaterFraction = 0.9d, String prefixName) throws Exception {
+    if (!tsu) {
+        throw new IllegalArgumentException("The TSU table cannot be null or empty")
+    }
+    debug "Merging the hole TSU"
+    def outputTableName = prefix prefixName, "tsu_merged"
+    def holes = postfix("tsu_holes")
+    def holesWater = postfix("tsu_holes_water")
+    def candidates = postfix("tsu_hole_candidates")
+    def removed = postfix("tsu_removed")
+    def merged = postfix("tsu_merged_holes")
+    datasource.createIndex(tsu, "id_rsu")
+    datasource.createSpatialIndex(tsu, "the_geom")
+
+    datasource.execute("""
+        DROP TABLE IF EXISTS $holes;
+        CREATE TABLE $holes AS
+            WITH parent_holes AS (
+                SELECT id_rsu AS id_parent, the_geom
+                FROM ST_EXPLODE('(SELECT id_rsu, ST_HOLES(the_geom) AS the_geom FROM $tsu)')
+                WHERE NOT ST_ISEMPTY(the_geom))
+            SELECT t.id_rsu, h.id_parent, t.the_geom
+            FROM parent_holes h, $tsu t
+            WHERE h.the_geom && t.the_geom AND ST_EQUALS(ST_REMOVEHOLES(t.the_geom), h.the_geom);
+        CREATE INDEX ON $holes (id_rsu);
+        CREATE SPATIAL INDEX ON $holes (the_geom);""".toString())
+
+    datasource.execute("""DROP TABLE IF EXISTS $holesWater;
+        CREATE TABLE $holesWater (id_rsu INTEGER, water_area DOUBLE PRECISION);""".toString())
+    if (water && datasource.hasTable(water)) {
+        datasource.createSpatialIndex(water, "the_geom")
+        datasource.execute("""
+            INSERT INTO $holesWater
+                SELECT h.id_rsu, ST_AREA(ST_UNION(ST_ACCUM(ST_INTERSECTION(h.the_geom, w.the_geom))))
+                FROM $holes h, $water w
+                WHERE h.the_geom && w.the_geom AND ST_INTERSECTS(h.the_geom, w.the_geom)
+                GROUP BY h.id_rsu;""".toString())
+    }
+    datasource.createIndex(holesWater, "id_rsu")
+
+    datasource.execute("""
+        DROP TABLE IF EXISTS $candidates;
+        CREATE TABLE $candidates AS
+            SELECT h.id_rsu, h.id_parent, ST_REMOVEHOLES(h.the_geom) AS the_geom
+            FROM $holes h LEFT JOIN $holesWater w ON h.id_rsu = w.id_rsu
+            WHERE ST_AREA(ST_MAXIMUMINSCRIBEDCIRCLE(h.the_geom)) < $holeMaxArea
+            AND COALESCE(w.water_area, 0) < $holeMaxWaterFraction * ST_AREA(h.the_geom);
+        CREATE SPATIAL INDEX ON $candidates (the_geom);
+        DROP TABLE IF EXISTS $holes, $holesWater;""".toString())
+
+    datasource.execute("""
+        DROP TABLE IF EXISTS $removed;
+        CREATE TABLE $removed AS
+            SELECT DISTINCT t.id_rsu
+            FROM $tsu t, $candidates c
+            WHERE t.the_geom && c.the_geom AND ST_CONTAINS(c.the_geom, ST_POINTONSURFACE(t.the_geom));
+        CREATE INDEX ON $removed (id_rsu);""".toString())
+
+    datasource.execute("""
+        DROP TABLE IF EXISTS $merged;
+        CREATE TABLE $merged AS
+            SELECT c.id_parent, ST_UNION(ST_ACCUM(c.the_geom)) AS the_geom
+            FROM $candidates c LEFT JOIN $removed r ON c.id_parent = r.id_rsu
+            WHERE r.id_rsu IS NULL
+            GROUP BY c.id_parent;
+        CREATE INDEX ON $merged (id_parent);
+        DROP TABLE IF EXISTS $candidates;""".toString())
+
+    datasource.execute("""
+        DROP TABLE IF EXISTS $outputTableName;
+        CREATE TABLE $outputTableName AS
+            SELECT CAST((row_number() over(ORDER BY t.id_rsu)) AS INTEGER) AS id_rsu,
+                   CASE WHEN m.the_geom IS NULL THEN t.the_geom ELSE ST_UNION(t.the_geom, m.the_geom) END AS the_geom
+            FROM $tsu t
+            LEFT JOIN $merged m ON t.id_rsu = m.id_parent
+            LEFT JOIN $removed r ON t.id_rsu = r.id_rsu
+            WHERE r.id_rsu IS NULL;
+        DROP TABLE IF EXISTS $removed, $merged;""".toString())
+
+    debug "Hole TSU merged"
     return outputTableName
 }

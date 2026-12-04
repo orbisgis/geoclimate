@@ -752,13 +752,13 @@ class WorflowOSMTest extends WorkflowAbstractTest {
         File dirFile = new File(directory)
         dirFile.delete()
         dirFile.mkdir()
-        def location = "Redon"
-        location = [41.4, -8.6, 41.6, -8.4]
-        //def nominatim = OSMTools.Utilities.getNominatimData("Redon")
+        def location = "Vannes"
+        //location = [41.4, -8.6, 41.6, -8.4]
+        def nominatim = OSMTools.Utilities.getNominatimData("Vannes")
         def grid_size = 100
         //location =[47.214976592711274,-1.6425595375815742,47.25814872718718,-1.5659501122281323]
         //location=[47.215334,-1.558058,47.216646,-1.556185]
-        //location = [nominatim.bbox]
+        location = nominatim.bbox
         def location1 = [47.642695, -2.777953, 47.648651, -2.769413]
         def location2 = [47.642723, -2.769456, 47.648622, -2.761259]
 
@@ -804,6 +804,7 @@ class WorflowOSMTest extends WorkflowAbstractTest {
                 "parameters"  :
                         ["distance"             : 200,
                          "rsu_indicators": [
+                                 "hole_max_area"      : 10000f,
                                  "indicatorUse": ["LCZ"]//, "TEB"] //, "UTRF"]
 
                          ],
