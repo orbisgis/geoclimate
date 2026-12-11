@@ -847,7 +847,7 @@ class WorflowOSMTest extends WorkflowAbstractTest {
         dirFile.delete()
         dirFile.mkdir()
         def location = "Redon"
-        //location = [51.0,4.2,51.2,4.4]
+        location = [40.4, 16.6, 40.6, 16.8]
         def osm_parmeters = [
                 "description" : "Example of configuration file to run the OSM workflow with a specific method to clean the RSU",
                 "geoclimatedb": [

@@ -285,7 +285,7 @@ class InputDataFormattingTest {
         def directory = "/tmp/geoclimate"
         def zoneToExtract = "Redon"
         //zoneToExtract = [48.889780, 2.226381, 48.891529, 2.230699]
-        //zoneToExtract = [51.328681, 1.195128, 51.331121, 1.199162]
+        zoneToExtract = [40.4, 16.6, 40.6, 16.8]
 
         // Layers to format : keep only the ones you want,
         // or override them with the JVM option -Dlayers=building,road
