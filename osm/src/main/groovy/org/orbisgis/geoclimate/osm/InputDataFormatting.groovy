@@ -685,31 +685,36 @@ String formatWaterLayer(JdbcDataSource datasource, String water, String zone = "
     if (water) {
         if (datasource.getRowCount(water) > 0) {
             String query
+            def waterColumns = datasource.getColumnNames(water)
+            //The water tag (reservoir, pond, basin...) is used to check that a bay or a strait is really the sea
+            String waterTag = waterColumns.contains("water") ? ", a.\"water\"" : ""
             if (zone) {
                 datasource.createSpatialIndex(water, "the_geom")
                 query = """select id ,  CASE WHEN ST_CONTAINS(b.the_geom, a.the_geom) THEN a.the_geom else
                         st_intersection(a.the_geom, b.the_geom) END as the_geom
-                        , a.\"natural\", a.\"layer\",  a.\"intermittent\"
+                        , a.\"natural\", a.\"layer\",  a.\"intermittent\" $waterTag
                          FROM 
                         $water AS a, $zone AS b 
                         WHERE 
                         a.the_geom && b.the_geom """
-                if (datasource.getColumnNames(water).contains("seamark:type")) {
+                if (waterColumns.contains("seamark:type")) {
                     query += " and (a.\"seamark:type\" is null or a.\"seamark:type\" in ('harbour_basin', 'harbour'))"
                 }
 
             } else {
-                query = "select id,  the_geom, \"natural\", \"layer\",  \"intermittent\" FROM $water "
-                if (datasource.getColumnNames(water).contains("seamark:type")) {
-                    query += " where \"seamark:type\" is null"
+                query = """select id,  the_geom, a.\"natural\", a.\"layer\",  a.\"intermittent\" $waterTag 
+                        FROM $water AS a """
+                if (waterColumns.contains("seamark:type")) {
+                    query += " where a.\"seamark:type\" is null"
                 }
             }
             int rowcount = 1
             def insertWater = """INSERT INTO $outputTableName (THE_GEOM, ID_WATER, ID_SOURCE, TYPE, INTERMITTENT, ZINDEX)
                     VALUES (:the_geom, :id_water, :id_source, :type, :intermittent, :zindex)""".toString()
             datasource.withBatch(1000, insertWater) { psWater ->
-                datasource.eachRow(query) { row ->
-                    def water_type = row.natural in ['bay', 'strait'] ? 'sea' : 'water'
+                datasource.eachRow(query.toString()) { row ->
+                    //A bay or a strait tagged with a water tag (e.g. water=reservoir) is an inland water body
+                    def water_type = (row.natural in ['bay', 'strait'] && !(waterTag && row.water)) ? 'sea' : 'water'
                     def zIndex = getZIndex(row.'layer')
                     def intermittent = row.'intermittent'
                     Geometry geom = Geoindicators.DataUtils.reduceToCentimeter(row.the_geom)
