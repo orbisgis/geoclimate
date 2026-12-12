@@ -97,7 +97,7 @@ import org.locationtech.jts.util.IntArrayList;
  * <li>the input item is covered by another input item 
  * (which may be a larger or a duplicate (nearly or exactly) geometry)
  * </ul>
- * The result is a valid coverage according to {@link CoverageValidator#isValid(Geometry[])}; 
+ * The result is a valid coverage according to {@code CoverageValidator#isValid(Geometry[])}; 
  * 
  * <h3>Known Issues</h3>
  * <ul>
