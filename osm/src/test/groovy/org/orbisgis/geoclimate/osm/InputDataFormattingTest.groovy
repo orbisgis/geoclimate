@@ -287,8 +287,7 @@ class InputDataFormattingTest {
         //zoneToExtract = [48.889780, 2.226381, 48.891529, 2.230699]
         zoneToExtract = [40.4, 16.6, 40.6, 16.8]
 
-        // Layers to format : keep only the ones you want,
-        // or override them with the JVM option -Dlayers=building,road
+        // Layers to format : keep only the ones you want
         def allLayers = ["urban_areas", "building", "road", "rail", "vegetation",
                          "water", "impervious", "sea_land_mask"]
         def layers = (System.getProperty("layers")?.split(",")*.trim() ?: allLayers) as Set

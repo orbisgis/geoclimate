@@ -21,6 +21,7 @@ package org.orbisgis.geoclimate.osm
 
 import groovy.json.JsonSlurper
 import groovy.transform.BaseScript
+import org.h2gis.functions.spatial.convert.ST_Force2D
 import org.h2gis.functions.spatial.crs.ST_Transform
 import org.h2gis.utilities.GeographyUtilities
 import org.locationtech.jts.geom.Geometry
@@ -75,11 +76,11 @@ Map extractAndCreateGISLayers(JdbcDataSource datasource, Object zoneToExtract, f
         def con = datasource.getConnection();
         def interiorPoint = envelope.centre()
         def epsg = GeographyUtilities.getSRID(con, interiorPoint.y as float, interiorPoint.x as float)
-        def geomUTM = ST_Transform.ST_Transform(con, geom, epsg)
+        def geomUTM = ST_Force2D.force2D(ST_Transform.ST_Transform(con, geom, epsg))
         def tmpGeomEnv = geom.getFactory().toGeometry(envelope)
         tmpGeomEnv.setSRID(4326)
 
-        def zoneEnvUTM = ST_Transform.ST_Transform(con, tmpGeomEnv, epsg)
+        def zoneEnvUTM = ST_Force2D.force2D(ST_Transform.ST_Transform(con, tmpGeomEnv, epsg))
         geomUTM.setSRID(epsg)
         zoneEnvUTM.setSRID(epsg)
         datasource.execute """drop table if exists ${outputZoneTable}; 
