@@ -1688,6 +1688,7 @@ def computeZoneStats(JdbcDataSource datasource, String zone, String building_ind
  * @param lcz_lod level to aggregate the LCZ on the grid. Set by default to -1
  * @param buildingTable name
  * @param roadTable name
+ * @param railTable name
  * @param vegetationTable name
  * @param hydrographicTable name
  * @param imperviousTable name
@@ -1703,7 +1704,7 @@ String rasterizeIndicators(JdbcDataSource datasource,
                            Map superpositions = ["high_vegetation": ["water_permanent", "water_intermittent", "building", "low_vegetation", "rail", "road", "impervious"]],
                            List priorities = ["water_permanent", "water_intermittent", "building", "high_vegetation", "low_vegetation", "road", "impervious"],
                            List buildHeightListLayersBottom = getBuildHeightListLayersBottom(),
-                           String building, String road, String vegetation,
+                           String building, String road, String rail, String vegetation,
                            String water, String impervious, String rsu_lcz,
                            String rsu_utrf_area, String rsu_utrf_floor_area, String sea_land_mask,
                            String prefixName = "") throws Exception {
@@ -1870,7 +1871,7 @@ String rasterizeIndicators(JdbcDataSource datasource,
         String superpositionsTableGrid = Geoindicators.RsuIndicators.smallestCommunGeometry(datasource,
                 grid, grid_column_identifier,
                 building, road, water,
-                vegetation, impervious, null, prefixName)
+                vegetation, impervious, rail, prefixName)
         if (superpositionsTableGrid) {
             surfaceFractionsProcess = Geoindicators.RsuIndicators.surfaceFractions(
                     datasource, grid, grid_column_identifier, superpositionsTableGrid,

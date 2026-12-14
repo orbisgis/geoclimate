@@ -639,7 +639,7 @@ Map osm_processing(JdbcDataSource h2gis_datasource, def processing_parameters, d
                             grid_indicators_params.indicators,
                             land_superposition_grid, land_priorities_grid,
                             Geoindicators.WorkflowGeoIndicators.getBuildHeightListLayersBottom(),
-                            results.building, roadTableName, vegetationTableName,
+                            results.building, roadTableName,results.rail, vegetationTableName,
                             hydrographicTableName, imperviousTableName,
                             results.rsu_lcz,
                             results.rsu_utrf_area,
