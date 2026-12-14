@@ -950,6 +950,7 @@ class WorflowOSMTest extends WorkflowAbstractTest {
                     null,
                     buildingUpdated,
                     roadFile + test,
+                    railFile+test,
                     vegetationFile + test,
                     waterFile + test,
                     imperviousFile + test,

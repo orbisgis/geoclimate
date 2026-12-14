@@ -624,7 +624,7 @@ class WorkflowGeoIndicatorsTest {
         List priorities = ["water_permanent", "water_intermittent", "building", "high_vegetation", "low_vegetation", "road", "impervious"]
         Map superpositions = [:]
         String grid_indicators = Geoindicators.WorkflowGeoIndicators.rasterizeIndicators(datasource, grid, [],superpositions,priorities,
-                "building", null, null, null, null, null,
+                "building", null, null,null, null, null, null,
                 null, null, null)
         assertNull(grid_indicators)
         def list_indicators = ["LAND_TYPE_FRACTION", "BUILDING_HEIGHT",
@@ -634,7 +634,7 @@ class WorkflowGeoIndicatorsTest {
                                "HEIGHT_OF_ROUGHNESS_ELEMENTS", "TERRAIN_ROUGHNESS",
                                "STREET_WIDTH"]
         grid_indicators = Geoindicators.WorkflowGeoIndicators.rasterizeIndicators(datasource, grid, list_indicators,superpositions,priorities,
-                "building", null, null, null, null, null,
+                "building", null, null, null,null, null, null,
                 null, null, null)
         assertNotNull(grid_indicators)
         assertEquals(1, datasource.getRowCount(grid_indicators))
