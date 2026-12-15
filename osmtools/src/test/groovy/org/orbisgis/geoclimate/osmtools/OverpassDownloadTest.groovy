@@ -49,6 +49,8 @@ class OverpassDownloadTest {
 
     HttpServer server
     AtomicInteger calls = new AtomicInteger()
+    /** Number of queries sent to the endpoint which is down */
+    AtomicInteger downCalls = new AtomicInteger()
     /** Answers returned by the fake server, one per call, the last one is repeated */
     List<Closure> answers = []
 
@@ -67,6 +69,21 @@ class OverpassDownloadTest {
             send(exchange, 200, "Rate limit: 2\n1 slots available now.\n")
             exchange.close()
         })
+        //An endpoint which is down : its status answers 503
+        server.createContext("/down/status", { HttpExchange exchange ->
+            send(exchange, 503, "Service unavailable")
+            exchange.close()
+        })
+        server.createContext("/down/interpreter", { HttpExchange exchange ->
+            downCalls.incrementAndGet()
+            send(exchange, 503, "Service unavailable")
+            exchange.close()
+        })
+        //An endpoint without status page (404 on /nostatus/status)
+        server.createContext("/nostatus/interpreter", { HttpExchange exchange ->
+            send(exchange, 200, OSM_DATA)
+            exchange.close()
+        })
         server.start()
         System.setProperty("OVERPASS_ENDPOINT", "http://localhost:${server.address.port}/api")
         previousDelay = Utilities.OVERPASS_RETRY_DELAY
@@ -78,6 +95,7 @@ class OverpassDownloadTest {
         server.stop(0)
         System.clearProperty("OVERPASS_ENDPOINT")
         System.clearProperty("OVERPASS_MAX_ATTEMPTS")
+        System.clearProperty("OVERPASS_FALLBACK_ENDPOINTS")
         Utilities.OVERPASS_RETRY_DELAY = previousDelay
     }
 
@@ -150,5 +168,65 @@ class OverpassDownloadTest {
         } finally {
             System.clearProperty("OVERPASS_FALLBACK_ENDPOINTS")
         }
+    }
+
+    @Test
+    void defaultRetryPolicy() {
+        //3 attempts, every 20 s
+        assertEquals 3, Utilities.OVERPASS_MAX_ATTEMPTS
+        assertEquals 20000L, previousDelay
+        answers = [{ send(it, 504, "Gateway timeout") }]
+        def file = new File(folder, "data.osm")
+        assertFalse OSMTools.Utilities.executeOverPassQuery("node(1);out;", file)
+        assertEquals 3, calls.get()
+        assertFalse file.exists()
+    }
+
+    @Test
+    void endpointDownIsSkipped() {
+        answers = [{ send(it, 200, OSM_DATA) }]
+        def port = server.address.port
+        System.setProperty("OVERPASS_ENDPOINT", "http://localhost:${port}/down")
+        System.setProperty("OVERPASS_FALLBACK_ENDPOINTS", "http://localhost:${port}/api")
+        def file = new File(folder, "data.osm")
+        assertTrue OSMTools.Utilities.executeOverPassQuery("node(1);out;", file)
+        //No query is sent to the endpoint which is down
+        assertEquals 0, downCalls.get()
+        assertEquals 1, calls.get()
+        assertEquals OSM_DATA, file.getText("UTF-8")
+    }
+
+    @Test
+    void allEndpointsDown() {
+        def port = server.address.port
+        System.setProperty("OVERPASS_ENDPOINT", "http://localhost:${port}/down")
+        System.setProperty("OVERPASS_FALLBACK_ENDPOINTS", "http://localhost:1/api")
+        def file = new File(folder, "data.osm")
+        assertFalse OSMTools.Utilities.executeOverPassQuery("node(1);out;", file)
+        assertEquals 0, downCalls.get()
+        assertEquals 0, calls.get()
+        assertFalse file.exists()
+    }
+
+    @Test
+    void endpointWithoutStatusPage() {
+        System.setProperty("OVERPASS_ENDPOINT", "http://localhost:${server.address.port}/nostatus")
+        def file = new File(folder, "data.osm")
+        assertTrue OSMTools.Utilities.executeOverPassQuery("node(1);out;", file)
+        assertEquals OSM_DATA, file.getText("UTF-8")
+    }
+
+    @Test
+    void setOverpassEndpoints() {
+        OSMTools.Utilities.setOverpassEndpoints(["https://a.org/api", "", null, "https://b.org/api/", " https://c.org/api "])
+        assertEquals(["https://a.org/api", "https://b.org/api", "https://c.org/api"], OSMTools.Utilities.getOverpassEndpoints())
+        //A single endpoint keeps the fallback endpoints
+        OSMTools.Utilities.setOverpassEndpoints("https://d.org/api")
+        assertEquals(["https://d.org/api", "https://b.org/api", "https://c.org/api"], OSMTools.Utilities.getOverpassEndpoints())
+        System.clearProperty("OVERPASS_FALLBACK_ENDPOINTS")
+        OSMTools.Utilities.setOverpassEndpoints(null)
+        assertEquals([Utilities.OVERPASS_ENDPOINT], OSMTools.Utilities.getOverpassEndpoints())
+        OSMTools.Utilities.setOverpassEndpoints([])
+        assertEquals([Utilities.OVERPASS_ENDPOINT], OSMTools.Utilities.getOverpassEndpoints())
     }
 }

@@ -20,6 +20,7 @@
 package org.orbisgis.geoclimate.osm
 
 import groovy.transform.BaseScript
+import groovy.transform.Field
 import org.h2gis.functions.spatial.crs.ST_Transform
 import org.h2gis.utilities.FileUtilities
 import org.h2gis.utilities.GeographyUtilities
@@ -38,6 +39,9 @@ import java.sql.SQLException
 @BaseScript OSM OSM
 
 
+@Field static List<String> OVERPASS_DEFAULT_ENDPOINTS = ["https://overpass-api.de/api",
+                                                         "https://overpass.private.coffee/api",
+                                                         "https://maps.vk.com/osm/tools/overpass/api"]
 /**
  * Extract OSM data and compute geoindicators.
  *
@@ -250,13 +254,9 @@ Map workflow(def input) throws Exception {
     def overpass_maxsize = inputParameters.get("maxsize")
 
 
-    //Change the endpoint to get the overpass data
-    def overpass_enpoint = inputParameters.get("endpoint")
-
-    if (!overpass_enpoint) {
-        overpass_enpoint = "https://overpass-api.de/api"
-    }
-    System.setProperty("OVERPASS_ENDPOINT", overpass_enpoint)
+    //Change the endpoint to get the overpass data, or use default list
+    def overpass_endpoints = inputParameters.get("endpoint") ?: OVERPASS_DEFAULT_ENDPOINTS
+    OSMTools.Utilities.setOverpassEndpoints(overpass_endpoints instanceof Collection ? overpass_endpoints : [overpass_endpoints])
 
     def deleteOSMFile = inputParameters.get("delete")
     if (!deleteOSMFile) {

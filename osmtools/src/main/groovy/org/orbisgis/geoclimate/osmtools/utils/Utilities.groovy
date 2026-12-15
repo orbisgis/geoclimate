@@ -712,12 +712,14 @@ static @Field int OVERPASS_TIMEOUT = 180 * 1000
 
 static @Field int RESPONSECODE_OK = 200
 
-/** Default number of attempts on each Overpass endpoint (system property OVERPASS_MAX_ATTEMPTS) */
-static @Field int OVERPASS_MAX_ATTEMPTS = 4
-/** Delay before the first retry in ms, doubled at each new attempt */
-static @Field long OVERPASS_RETRY_DELAY = 10 * 1000
-/** Upper bound of the delay between two attempts in ms */
+/** Default number of attempts on an available Overpass endpoint (system property OVERPASS_MAX_ATTEMPTS) */
+static @Field int OVERPASS_MAX_ATTEMPTS = 3
+/** Delay between two attempts on an available Overpass endpoint in ms */
+static @Field long OVERPASS_RETRY_DELAY = 20 * 1000
+/** Upper bound of the delay asked by the server (Retry-After header, status page) in ms */
 static @Field long OVERPASS_MAX_RETRY_DELAY = 120 * 1000
+/** Timeout in ms to read the status of an endpoint before sending it a query */
+static @Field int OVERPASS_STATUS_TIMEOUT = 10 * 1000
 
 /**
  * Return the list of the Overpass endpoints to use, the main one first.
@@ -742,6 +744,27 @@ List<String> getOverpassEndpoints() {
         }
     }
     return endpoints.collect { it.endsWith("/") ? it.substring(0, it.length() - 1) : it }.unique()
+}
+
+/**
+ * Set the Overpass endpoints to use, with the system properties OVERPASS_ENDPOINT
+ * and OVERPASS_FALLBACK_ENDPOINTS (see {@link #getOverpassEndpoints()}).
+ *
+ * @param endpoints an endpoint url, or a list of endpoint urls : the first one is the main endpoint,
+ * the next ones are used in this order when the previous one does not answer.
+ * With a single endpoint, the fallback endpoints already set with OVERPASS_FALLBACK_ENDPOINTS are kept.
+ * If null or empty, the default endpoint {@link #OVERPASS_ENDPOINT} is used.
+ */
+void setOverpassEndpoints(def endpoints) {
+    List<String> urls = (endpoints instanceof Collection ? endpoints : [endpoints])
+            .findAll { it }.collect { it.toString().trim() }.findAll { it }
+    if (!urls) {
+        urls = [OVERPASS_ENDPOINT.toString()]
+    }
+    System.setProperty("OVERPASS_ENDPOINT", urls.first())
+    if (urls.size() > 1) {
+        System.setProperty("OVERPASS_FALLBACK_ENDPOINTS", urls.drop(1).join(","))
+    }
 }
 
 /**
@@ -771,23 +794,62 @@ def getServerStatus() {
  * @return A string representation of the overpass status.
  */
 def getServerStatus(String endPoint) {
-    HttpURLConnection connection = openHttpConnection(new URL("${endPoint}/status"))
-    try {
-        connection.setRequestProperty("User-Agent", "GEOCLIMATE/${version()}")
-        connection.setConnectTimeout(OVERPASS_TIMEOUT)
-        connection.setReadTimeout(OVERPASS_TIMEOUT)
-        connection.requestMethod = GET
-        if (connection.responseCode != RESPONSECODE_OK) {
-            error "Cannot get the status of the server ${endPoint}.\n Server answer with code ${connection.responseCode}"
-            return null
-        }
-        return connection.inputStream.getText(UTF_8.name())
-    } catch (IOException e) {
-        error "Cannot get the status of the server ${endPoint}. Cause : ${e.class.simpleName} : ${e.message}"
+    Map status = readOverpassStatus(endPoint, OVERPASS_TIMEOUT)
+    if (status.error) {
+        error "Cannot get the status of the server ${endPoint}. Cause : ${status.error}"
         return null
-    } finally {
-        connection.disconnect()
     }
+    return status.text
+}
+
+/**
+ * Read the status page of an Overpass endpoint.
+ *
+ * @param endPoint the Overpass endpoint (e.g. https://overpass-api.de/api)
+ * @param timeout connection and read timeout in ms
+ * @return a map with the keys code (http code, -1 if the server cannot be reached),
+ * text (the status, null on error) and error (null if the status has been read)
+ */
+private Map readOverpassStatus(String endPoint, int timeout) {
+    HttpURLConnection connection = null
+    try {
+        connection = openHttpConnection(new URL("${endPoint}/status"))
+        connection.setRequestProperty("User-Agent", "GEOCLIMATE/${version()}")
+        connection.setConnectTimeout(timeout)
+        connection.setReadTimeout(timeout)
+        connection.requestMethod = GET
+        int code = connection.responseCode
+        if (code != RESPONSECODE_OK) {
+            return [code: code, text: null, error: "The server answered with code ${code}"]
+        }
+        return [code: code, text: connection.inputStream.getText(UTF_8.name()), error: null]
+    } catch (IOException e) {
+        return [code: -1, text: null, error: "${e.class.simpleName} : ${e.message}"]
+    } finally {
+        connection?.disconnect()
+    }
+}
+
+/**
+ * Check, with a short timeout, that an Overpass endpoint answers before sending it a query.
+ *
+ * The endpoint is unavailable when its status page cannot be reached (network error, timeout)
+ * or when the server answers with an error code (5xx).
+ * A server that answers but has no status page (4xx) is considered available,
+ * because some Overpass instances do not provide it.
+ *
+ * @param endPoint the Overpass endpoint (e.g. https://overpass-api.de/api)
+ * @return a map with the keys available (boolean) and message
+ */
+private Map checkOverpassEndpoint(String endPoint) {
+    Map status = readOverpassStatus(endPoint, OVERPASS_STATUS_TIMEOUT)
+    if (status.code == RESPONSECODE_OK) {
+        return [available: true, message: ""]
+    }
+    if (status.code >= 400 && status.code < 500) {
+        return [available: true, message: "No status page. ${status.error}"]
+    }
+    return [available: false, message: status.error]
 }
 
 /** {@link Closure} converting and UTF-8 {@link String} into an {@link URL}. */
@@ -796,10 +858,13 @@ static @Field utf8ToUrl = { utf8 -> URLEncoder.encode(utf8, UTF_8.toString()) }
 /**
  * Method to execute an Overpass query and save the result in a file.
  *
- * The query is sent to the main endpoint and then to the fallback endpoints if any
- * (see {@link #getOverpassEndpoints()}).
- * Transient errors (429, 502, 503, 504, network errors, truncated or incomplete answers)
- * are retried with an increasing delay. The data is first written in a temporary file
+ * The endpoints are used in order, the main one first and then the fallback ones if any
+ * (see {@link #getOverpassEndpoints()}). The status of each endpoint is checked first, with a short timeout :
+ * an endpoint that does not answer is skipped at once, without any wait.
+ * On an endpoint that answers, transient errors (429, 502, 503, 504, network errors, truncated or
+ * incomplete answers) are retried every {@link #OVERPASS_RETRY_DELAY} ms (20 s, or the longer delay
+ * asked by the server), up to OVERPASS_MAX_ATTEMPTS attempts (3 by default), then the next endpoint is used.
+ * The data is first written in a temporary file
  * which is moved to the output file only when the download is complete and valid,
  * so a broken download can never be reused as a cached file.
  *
@@ -824,7 +889,13 @@ boolean executeOverPassQuery(String query, File outputOSMFile) {
     def endpoints = getOverpassEndpoints()
     String lastMessage = ""
     for (String endPoint : endpoints) {
-        long delay = OVERPASS_RETRY_DELAY
+        //Do not wait for an endpoint that does not answer, use the next one
+        Map status = checkOverpassEndpoint(endPoint)
+        if (!status.available) {
+            lastMessage = "The endpoint does not answer. ${status.message}"
+            warn "The Overpass endpoint ${endPoint} does not answer, it is skipped. Cause : ${status.message}"
+            continue
+        }
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             Map result = downloadOverpassData(endPoint, query, outputOSMFile)
             if (result.ok) {
@@ -837,11 +908,11 @@ boolean executeOverPassQuery(String query, File outputOSMFile) {
                 return false
             }
             if (attempt < maxAttempts) {
-                long wait = Math.min(Math.max(delay, result.waitMs as long), OVERPASS_MAX_RETRY_DELAY)
+                //Wait the regular delay, or longer if the server asks for it
+                long wait = Math.max(OVERPASS_RETRY_DELAY, Math.min(result.waitMs as long, OVERPASS_MAX_RETRY_DELAY))
                 warn "Overpass query failed on ${endPoint} (attempt ${attempt}/${maxAttempts}) : ${lastMessage}\n" +
                         "Next attempt in ${(long) (wait / 1000)} s."
                 Thread.sleep(wait)
-                delay = Math.min(delay * 2, OVERPASS_MAX_RETRY_DELAY)
             } else {
                 warn "Overpass query failed on ${endPoint} after ${maxAttempts} attempts : ${lastMessage}"
             }

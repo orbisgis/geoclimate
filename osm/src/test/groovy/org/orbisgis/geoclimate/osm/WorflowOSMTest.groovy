@@ -856,8 +856,7 @@ class WorflowOSMTest extends WorkflowAbstractTest {
                         "delete": false
                 ],
                 "input"       : [
-                        "locations": [ location],
-                        "endpoint": "https://overpass.private.coffee/api"
+                        "locations": [ location]
 
                 ],
                 "output"      : [
