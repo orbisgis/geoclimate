@@ -752,13 +752,13 @@ class WorflowOSMTest extends WorkflowAbstractTest {
         File dirFile = new File(directory)
         dirFile.delete()
         dirFile.mkdir()
-        def location = "Vannes"
+        def location = "Redon"
         //location = [41.4, -8.6, 41.6, -8.4]
-        def nominatim = OSMTools.Utilities.getNominatimData("Vannes")
+        //def nominatim = OSMTools.Utilities.getNominatimData("Vannes")
         def grid_size = 100
         //location =[47.214976592711274,-1.6425595375815742,47.25814872718718,-1.5659501122281323]
         //location=[47.215334,-1.558058,47.216646,-1.556185]
-        location = nominatim.bbox
+        //location = nominatim.bbox
         def location1 = [47.642695, -2.777953, 47.648651, -2.769413]
         def location2 = [47.642723, -2.769456, 47.648622, -2.761259]
 
@@ -808,13 +808,14 @@ class WorflowOSMTest extends WorkflowAbstractTest {
                                  "indicatorUse": ["LCZ"]//, "TEB"] //, "UTRF"]
 
                          ],
-                          /*"grid_indicators"   : [
+                          "grid_indicators"   : [
                                 "x_size"    : grid_size,
                                 "y_size"    : grid_size,
-                                "rowCol": false,
+                                //"rowCol": false,
+                                "angle":45,
                                 "output" : "geojson",
                                 "indicators": [
-                                        "LAND_TYPE_FRACTION", "BUILDING_HEIGHT", "BUILDING_TYPE_FRACTION"/*,
+                                        "LAND_TYPE_FRACTION", "BUILDING_HEIGHT", "BUILDING_TYPE_FRACTION",
                                         "UTRF_AREA_FRACTION", "UTRF_FLOOR_AREA_FRACTION",
                                         "LCZ_FRACTION", "LCZ_PRIMARY", "FREE_EXTERNAL_FACADE_DENSITY",
                                         "BUILDING_HEIGHT_WEIGHTED", "BUILDING_SURFACE_DENSITY",
@@ -824,8 +825,7 @@ class WorflowOSMTest extends WorkflowAbstractTest {
                                         "PROJECTED_FACADE_DENSITY_DIR", "URBAN_SPRAWL_AREAS",
                                         "URBAN_SPRAWL_DISTANCES", "URBAN_SPRAWL_COOL_DISTANCES","STREET_WIDTH",
                                         "BUILDING_DIRECTION", "BUILDING_NUMBER"]
-                                //"lcz_lod":1
-                        ],
+                        ]/*,
 
 
                          "road_traffic"                                         : true,
@@ -847,7 +847,7 @@ class WorflowOSMTest extends WorkflowAbstractTest {
         dirFile.delete()
         dirFile.mkdir()
         def location = "Redon"
-        location = [40.4, 16.6, 40.6, 16.8]
+        location = [49.4, 8.4, 49.6, 8.6]
         def osm_parmeters = [
                 "description" : "Example of configuration file to run the OSM workflow with a specific method to clean the RSU",
                 "geoclimatedb": [
@@ -857,6 +857,7 @@ class WorflowOSMTest extends WorkflowAbstractTest {
                 ],
                 "input"       : [
                         "locations": [ location]
+
                 ],
                 "output"      : [
                         "folder": directory]

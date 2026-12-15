@@ -592,7 +592,7 @@ String spatialJoin(JdbcDataSource datasource, String sourceTable, String targetT
  * @param rowCol true if deltaX and deltaY are the number of columns and rows instead of the cell size
  * @param prefixName a prefix for the output table name
  * @param angle rotation of the grid in degrees (counter-clockwise, around the centre of the envelope
- *        of the input geometry once rotated). Default 0, no rotation
+ *        of the input geometry). Default 0, no rotation
  * @return The name of the created table
  *
  * @author Emmanuel Renault, CNRS, 2020
@@ -616,6 +616,13 @@ String createGrid(JdbcDataSource datasource, Geometry geometry, double deltaX,
     }
     //H2GIS expects the angle in radians
     double angleRad = Math.toRadians(Math.IEEEremainder(angle, 360d))
+
+    //A rotated grid must use the convexhull
+    if (angleRad != 0 && geometry.getNumPoints() > 5) {
+        int geometrySrid = geometry.getSRID()
+        geometry = geometry.convexHull()
+        geometry.setSRID(geometrySrid)
+    }
 
     def BASENAME = "grid"
     def outputTableName = prefix prefixName, BASENAME
@@ -650,7 +657,7 @@ String createGrid(JdbcDataSource datasource, Geometry geometry, double deltaX,
                 if (batch_size >= batchSize) {
                     preparedStatement.executeBatch()
                     preparedStatement.clearBatch()
-                    batchSize = 0;
+                    batch_size = 0;
                 }
             }
             if (batch_size > 0) {

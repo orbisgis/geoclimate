@@ -634,7 +634,21 @@ class SpatialUnitsTests {
         assertEquals 50, h2GIS.firstRow("SELECT AREA FROM ${pLargestOverlap} WHERE idA = 3").AREA, 0.0001
     }
 
-
+    @Test
+    void gridRotationTest() {
+        Geometry zone = new WKTReader().read('POLYGON((0 -10, 10 0, 0 10, -10 0, 0 -10))')
+        def gridEnvelope = Geoindicators.SpatialUnits.createGrid(h2GIS, zone.getEnvelope(), 2, 2, false, 'env', 45)
+        def gridZone = Geoindicators.SpatialUnits.createGrid(h2GIS, zone, 2, 2, false, 'zone', 45)
+        //The envelope is rotated by 45 degrees
+        assert 225 == h2GIS.getRowCount(gridEnvelope)
+        //The zone is rotated by 45 degrees
+        def stats = h2GIS.firstRow("""select count(*) as nb, max(id_col) as ncol, max(id_row) as nrow,
+                    st_union(st_accum(the_geom)) as the_geom from $gridZone""".toString())
+        assert 64 == stats.nb
+        assert 8 == stats.ncol
+        assert 8 == stats.nrow
+        assertEquals(0d, zone.difference(stats.the_geom as Geometry).getArea(), 1e-6)
+    }
 
     @Disabled
     @Test

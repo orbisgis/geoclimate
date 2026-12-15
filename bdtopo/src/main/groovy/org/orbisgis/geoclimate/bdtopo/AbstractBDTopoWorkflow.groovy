@@ -928,7 +928,8 @@ abstract class AbstractBDTopoWorkflow extends BDTopoUtils {
             } else if (grid_indicators_params.domain == null && processing_parameters.domain == "zone_extended") {
                 grid_zone = h2gis_datasource.getExtent(results.zone_extended)
             } else {
-                grid_zone = h2gis_datasource.getExtent(results.zone)
+                //Use the convexhull, otherwise a rotated grid is larger than necessary
+                grid_zone = Geoindicators.WorkflowGeoIndicators.getConvexHull(h2gis_datasource, results.zone)
             }
             String gridTableName = Geoindicators.WorkflowGeoIndicators.createGrid(h2gis_datasource, grid_zone,
                     x_size, y_size, srid, rowCol, angle)

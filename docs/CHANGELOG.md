@@ -10,3 +10,4 @@
 - Grid indicators : the urban sprawl distance and the TARGET resolution use the real cell size of the grid
 - Fix the `lcz_lod` range check
 - Add the `format` parameter to choose the file format of the output layers : `fgb` (default), `geojson`, `geojson.gz`, `json` or `csv` (#1057)
+- Fix grid rotation

@@ -2508,3 +2508,20 @@ Map sprawlIndicators(JdbcDataSource datasource, String grid_indicators, String i
 
     return ["urban_sprawl_areas": sprawl_areas, "grid_indicators": grid_indicators, "urban_cool_areas": cool_areas]
 }
+
+/**
+ * Return the convexhull geometry of a table.
+ *
+ *
+ * @param datasource connection to the database
+ * @param zoneTable the table that contains the geometries
+ * @return the convex hull of the zone geometries, null if the table has no geometry
+ */
+Geometry getConvexHull(JdbcDataSource datasource, String zoneTable) throws Exception {
+    def row = datasource.firstRow("SELECT ST_CONVEXHULL(ST_ACCUM(THE_GEOM)) AS THE_GEOM FROM $zoneTable".toString())
+    Geometry zone = row?.the_geom
+    if (zone == null || zone.isEmpty()) {
+        return null
+    }
+    return zone
+}
