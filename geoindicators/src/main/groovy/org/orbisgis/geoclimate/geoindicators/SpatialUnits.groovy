@@ -592,7 +592,7 @@ String spatialJoin(JdbcDataSource datasource, String sourceTable, String targetT
  * @param rowCol true if deltaX and deltaY are the number of columns and rows instead of the cell size
  * @param prefixName a prefix for the output table name
  * @param angle rotation of the grid in degrees (counter-clockwise, around the centre of the envelope
- *        of the input geometry once rotated). Default 0, no rotation
+ *        of the input geometry). Default 0, no rotation
  * @return The name of the created table
  *
  * @author Emmanuel Renault, CNRS, 2020
