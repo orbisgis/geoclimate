@@ -2525,3 +2525,19 @@ Geometry getConvexHull(JdbcDataSource datasource, String zoneTable) throws Excep
     }
     return zone
 }
+
+/**
+ * Return a list of lod level allowed
+ * @param list_indicators
+ * @return list of lod levels
+ */
+static List getLCZLodLevels(List list_indicators) throws Exception {
+    return list_indicators.collect { it.toString().trim().toUpperCase() }
+            .findAll { it.startsWith("LCZ_LOD") }
+            .collect {
+                if (!(it ==~ /LCZ_LOD_[1-9]/)) {
+                    throw new IllegalArgumentException("Invalid grid indicator ${it}. Please use LCZ_LOD_n with n between 1 and 9".toString())
+                }
+                return it.substring(8) as Integer
+            }.unique().sort()
+}
