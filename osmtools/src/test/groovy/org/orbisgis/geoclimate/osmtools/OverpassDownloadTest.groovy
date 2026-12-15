@@ -28,6 +28,7 @@ import org.junit.jupiter.api.io.TempDir
 import org.orbisgis.geoclimate.osmtools.utils.Utilities
 
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.GZIPInputStream
 
@@ -55,10 +56,14 @@ class OverpassDownloadTest {
     List<Closure> answers = []
 
     long previousDelay
+    int previousStatusTimeout
+    long previousRoundDelay
 
     @BeforeEach
     void startServer() {
         server = HttpServer.create(new InetSocketAddress("localhost", 0), 0)
+        //A slow answer must not block the other requests
+        server.setExecutor(Executors.newCachedThreadPool())
         server.createContext("/api/interpreter", { HttpExchange exchange ->
             int call = calls.getAndIncrement()
             def answer = answers[Math.min(call, answers.size() - 1)]
@@ -79,6 +84,36 @@ class OverpassDownloadTest {
             send(exchange, 503, "Service unavailable")
             exchange.close()
         })
+        //An endpoint with a status in error, its interpreter uses the answers list
+        server.createContext("/badround/status", { HttpExchange exchange ->
+            send(exchange, 502, "Bad gateway")
+            exchange.close()
+        })
+        server.createContext("/badround/interpreter", { HttpExchange exchange ->
+            int call = calls.getAndIncrement()
+            def answer = answers[Math.min(call, answers.size() - 1)]
+            answer(exchange)
+            exchange.close()
+        })
+        //An endpoint with a broken status page and a working interpreter
+        server.createContext("/badstatus/status", { HttpExchange exchange ->
+            send(exchange, 502, "Bad gateway")
+            exchange.close()
+        })
+        server.createContext("/badstatus/interpreter", { HttpExchange exchange ->
+            send(exchange, 200, OSM_DATA)
+            exchange.close()
+        })
+        //An endpoint with a status page too slow to answer and a working interpreter
+        server.createContext("/slowstatus/status", { HttpExchange exchange ->
+            Thread.sleep(1000)
+            send(exchange, 200, "Rate limit: 2\n1 slots available now.\n")
+            exchange.close()
+        })
+        server.createContext("/slowstatus/interpreter", { HttpExchange exchange ->
+            send(exchange, 200, OSM_DATA)
+            exchange.close()
+        })
         //An endpoint without status page (404 on /nostatus/status)
         server.createContext("/nostatus/interpreter", { HttpExchange exchange ->
             send(exchange, 200, OSM_DATA)
@@ -88,6 +123,9 @@ class OverpassDownloadTest {
         System.setProperty("OVERPASS_ENDPOINT", "http://localhost:${server.address.port}/api")
         previousDelay = Utilities.OVERPASS_RETRY_DELAY
         Utilities.OVERPASS_RETRY_DELAY = 10
+        previousStatusTimeout = Utilities.OVERPASS_STATUS_TIMEOUT
+        previousRoundDelay = Utilities.OVERPASS_ROUND_DELAY
+        Utilities.OVERPASS_ROUND_DELAY = 10
     }
 
     @AfterEach
@@ -97,6 +135,9 @@ class OverpassDownloadTest {
         System.clearProperty("OVERPASS_MAX_ATTEMPTS")
         System.clearProperty("OVERPASS_FALLBACK_ENDPOINTS")
         Utilities.OVERPASS_RETRY_DELAY = previousDelay
+        Utilities.OVERPASS_STATUS_TIMEOUT = previousStatusTimeout
+        Utilities.OVERPASS_ROUND_DELAY = previousRoundDelay
+        System.clearProperty("OVERPASS_MAX_RETRY_ROUNDS")
     }
 
     static void send(HttpExchange exchange, int code, String body) {
@@ -142,6 +183,7 @@ class OverpassDownloadTest {
     @Test
     void incompleteAnswerIsNotKept() {
         System.setProperty("OVERPASS_MAX_ATTEMPTS", "2")
+        System.setProperty("OVERPASS_MAX_RETRY_ROUNDS", "0")
         answers = [{
                        send(it, 200, OSM_DATA.replace("</osm>",
                                "<remark> runtime error: Query timed out in \"query\" at line 1 after 25 seconds. </remark>\n</osm>"))
@@ -172,26 +214,49 @@ class OverpassDownloadTest {
 
     @Test
     void defaultRetryPolicy() {
-        //3 attempts, every 20 s
+        //3 attempts every 20 s on an endpoint, then 3 new rounds after 30 s, 60 s and 120 s
         assertEquals 3, Utilities.OVERPASS_MAX_ATTEMPTS
         assertEquals 20000L, previousDelay
+        assertEquals 3, Utilities.OVERPASS_MAX_RETRY_ROUNDS
+        assertEquals 30000L, previousRoundDelay
         answers = [{ send(it, 504, "Gateway timeout") }]
         def file = new File(folder, "data.osm")
         assertFalse OSMTools.Utilities.executeOverPassQuery("node(1);out;", file)
-        assertEquals 3, calls.get()
+        //3 attempts in each of the 4 rounds
+        assertEquals 12, calls.get()
         assertFalse file.exists()
     }
 
     @Test
-    void endpointDownIsSkipped() {
+    void newRoundAfterAllEndpointsFailed() {
+        //The only endpoint has a status in error : one attempt per round, the server is free at the third round
+        System.setProperty("OVERPASS_ENDPOINT", "http://localhost:${server.address.port}/badround")
+        answers = [{ send(it, 502, "At capacity") }, { send(it, 502, "At capacity") }, { send(it, 200, OSM_DATA) }]
+        def file = new File(folder, "data.osm")
+        assertTrue OSMTools.Utilities.executeOverPassQuery("node(1);out;", file)
+        assertEquals 3, calls.get()
+        assertEquals OSM_DATA, file.getText("UTF-8")
+    }
+
+    @Test
+    void noNewRound() {
+        System.setProperty("OVERPASS_MAX_RETRY_ROUNDS", "0")
+        System.setProperty("OVERPASS_ENDPOINT", "http://localhost:${server.address.port}/down")
+        def file = new File(folder, "data.osm")
+        assertFalse OSMTools.Utilities.executeOverPassQuery("node(1);out;", file)
+        assertEquals 1, downCalls.get()
+    }
+
+    @Test
+    void endpointWithStatusErrorIsTriedOnce() {
         answers = [{ send(it, 200, OSM_DATA) }]
         def port = server.address.port
         System.setProperty("OVERPASS_ENDPOINT", "http://localhost:${port}/down")
         System.setProperty("OVERPASS_FALLBACK_ENDPOINTS", "http://localhost:${port}/api")
         def file = new File(folder, "data.osm")
         assertTrue OSMTools.Utilities.executeOverPassQuery("node(1);out;", file)
-        //No query is sent to the endpoint which is down
-        assertEquals 0, downCalls.get()
+        //Only one query is sent to the endpoint which is down, then the next endpoint is used
+        assertEquals 1, downCalls.get()
         assertEquals 1, calls.get()
         assertEquals OSM_DATA, file.getText("UTF-8")
     }
@@ -203,9 +268,28 @@ class OverpassDownloadTest {
         System.setProperty("OVERPASS_FALLBACK_ENDPOINTS", "http://localhost:1/api")
         def file = new File(folder, "data.osm")
         assertFalse OSMTools.Utilities.executeOverPassQuery("node(1);out;", file)
-        assertEquals 0, downCalls.get()
+        //One query per round (4 rounds) on the endpoint with a status in error, none on the unreachable one
+        assertEquals 4, downCalls.get()
         assertEquals 0, calls.get()
         assertFalse file.exists()
+    }
+
+    @Test
+    void statusInErrorButInterpreterWorks() {
+        System.setProperty("OVERPASS_ENDPOINT", "http://localhost:${server.address.port}/badstatus")
+        def file = new File(folder, "data.osm")
+        assertTrue OSMTools.Utilities.executeOverPassQuery("node(1);out;", file)
+        assertEquals OSM_DATA, file.getText("UTF-8")
+    }
+
+    @Test
+    void slowStatusIsNotSkipped() {
+        //The server is reachable but its status page is too slow : the query is sent anyway
+        Utilities.OVERPASS_STATUS_TIMEOUT = 200
+        System.setProperty("OVERPASS_ENDPOINT", "http://localhost:${server.address.port}/slowstatus")
+        def file = new File(folder, "data.osm")
+        assertTrue OSMTools.Utilities.executeOverPassQuery("node(1);out;", file)
+        assertEquals OSM_DATA, file.getText("UTF-8")
     }
 
     @Test
@@ -223,7 +307,9 @@ class OverpassDownloadTest {
         //A single endpoint keeps the fallback endpoints
         OSMTools.Utilities.setOverpassEndpoints("https://d.org/api")
         assertEquals(["https://d.org/api", "https://b.org/api", "https://c.org/api"], OSMTools.Utilities.getOverpassEndpoints())
-        System.clearProperty("OVERPASS_FALLBACK_ENDPOINTS")
+        //A list replaces all the endpoints
+        OSMTools.Utilities.setOverpassEndpoints(["https://e.org/api"])
+        assertEquals(["https://e.org/api"], OSMTools.Utilities.getOverpassEndpoints())
         OSMTools.Utilities.setOverpassEndpoints(null)
         assertEquals([Utilities.OVERPASS_ENDPOINT], OSMTools.Utilities.getOverpassEndpoints())
         OSMTools.Utilities.setOverpassEndpoints([])
