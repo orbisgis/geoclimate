@@ -617,6 +617,13 @@ String createGrid(JdbcDataSource datasource, Geometry geometry, double deltaX,
     //H2GIS expects the angle in radians
     double angleRad = Math.toRadians(Math.IEEEremainder(angle, 360d))
 
+    //A rotated grid must use the convexhull
+    if (angleRad != 0 && geometry.getNumPoints() > 5) {
+        int geometrySrid = geometry.getSRID()
+        geometry = geometry.convexHull()
+        geometry.setSRID(geometrySrid)
+    }
+
     def BASENAME = "grid"
     def outputTableName = prefix prefixName, BASENAME
     datasource "DROP TABLE IF EXISTS $outputTableName;"
@@ -650,7 +657,7 @@ String createGrid(JdbcDataSource datasource, Geometry geometry, double deltaX,
                 if (batch_size >= batchSize) {
                     preparedStatement.executeBatch()
                     preparedStatement.clearBatch()
-                    batchSize = 0;
+                    batch_size = 0;
                 }
             }
             if (batch_size > 0) {

@@ -619,7 +619,8 @@ Map osm_processing(JdbcDataSource h2gis_datasource, def processing_parameters, d
                     }else if(grid_indicators_params.domain==null && domain=="zone_extended"){
                         grid_zone = h2gis_datasource.getExtent(utm_extended_bbox_table)
                     }else{
-                        grid_zone = h2gis_datasource.getExtent(utm_zone_table)
+                        //Use the convexhull, otherwise a rotated grid is larger than necessary
+                        grid_zone = Geoindicators.WorkflowGeoIndicators.getConvexHull(h2gis_datasource, utm_zone_table)
                     }
 
                     // Define the priorities and superposition for land fraction (for grid indicators)

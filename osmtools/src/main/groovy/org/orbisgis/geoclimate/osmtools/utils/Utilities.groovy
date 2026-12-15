@@ -151,7 +151,7 @@ Map getNominatimData(def placeName) throws Exception {
  * @return
  */
 static Geometry getAreaFromPoint(def lat, def lon, float distance) {
-    org.locationtech.jts.geom.Geometry geom = new GeometryFactory().toGeometry(GeographyUtilities.createEnvelope(new Coordinate(lat, lon), distance, distance))
+    Geometry geom = new GeometryFactory().toGeometry(GeographyUtilities.createEnvelope(new Coordinate(lat, lon), distance, distance))
     geom.setSRID(4326)
     return geom
 }
@@ -276,7 +276,7 @@ boolean executeNominatimQuery(def query, def outputOSMFile) throws Exception {
     def apiUrl = "${endPoint}search?q="
     def request = "&limit=5&format=geojson&polygon_geojson=1&extratags=1"
 
-    URL url = new URL(apiUrl + Utilities.utf8ToUrl(query) + request)
+    URL url = new URL(apiUrl + utf8ToUrl(query) + request)
     final String proxyHost = System.getProperty("http.proxyHost");
     final int proxyPort = Integer.parseInt(System.getProperty("http.proxyPort", "80"));
 
@@ -706,10 +706,6 @@ boolean dropOSMTables(String prefix, JdbcDataSource datasource) {
 private static @Field GET = "GET"
 /** Overpass server endpoint as defined by WSDL2 definition */
 static @Field OVERPASS_ENDPOINT = "https://overpass-api.de/api"
-/** Overpass server base URL */
-static @Field OVERPASS_BASE_URL = "${OVERPASS_ENDPOINT}/interpreter?data="
-/** Url of the status of the Overpass server */
-static @Field OVERPASS_STATUS_URL = "${OVERPASS_ENDPOINT}/status"
 
 /** OVERPASS TIMEOUT Default to 180 seconds.*/
 static @Field int OVERPASS_TIMEOUT = 180 * 1000

@@ -847,7 +847,7 @@ class WorflowOSMTest extends WorkflowAbstractTest {
         dirFile.delete()
         dirFile.mkdir()
         def location = "Redon"
-        location = [40.4, 16.6, 40.6, 16.8]
+        location = [49.4, 8.4, 49.6, 8.6]
         def osm_parmeters = [
                 "description" : "Example of configuration file to run the OSM workflow with a specific method to clean the RSU",
                 "geoclimatedb": [
@@ -856,7 +856,9 @@ class WorflowOSMTest extends WorkflowAbstractTest {
                         "delete": false
                 ],
                 "input"       : [
-                        "locations": [ location]
+                        "locations": [ location],
+                        "endpoint": "https://overpass.private.coffee/api"
+
                 ],
                 "output"      : [
                         "folder": directory]
