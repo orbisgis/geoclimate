@@ -487,7 +487,7 @@ class WorflowOSMTest extends WorkflowAbstractTest {
                                 "grid_indicators": [
                                         "x_size"    : 1000,
                                         "y_size"    : 1000,
-                                        "indicators": ["LAND_TYPE_FRACTION", "LCZ_PRIMARY",  "LCZ_LOD_1"],
+                                        "indicators": ["LAND_TYPE_FRACTION", "LCZ_PRIMARY",  "LCZ_LOD_1", "COUNT_WARM_1"],
                                         "output"    : "asc"
                                 ]
                         ]
@@ -516,6 +516,15 @@ class WorflowOSMTest extends WorkflowAbstractTest {
         def lod_file = new File("${directory + File.separator}osm_Pont-de-Veyle${File.separator}grid_indicators_lcz_primary_lod_1.asc")
         h2gis.execute("DROP TABLE IF EXISTS lod_grid; CALL ASCREAD('${lod_file.getAbsolutePath()}', 'lod_grid')")
         assertEquals(6, h2gis.firstRow("select count(*) as count from lod_grid").count)
+        //Check the COUNT_WARM_1 indicators
+        assertTrue(columns.containsAll(["COUNT_CELLS_1", "COUNT_WARM_1"]))
+        //Count again, for each cell, the adjacent cells and those with a warm LCZ
+        assertEquals(0, h2gis.firstRow("""select count(*) as count from $gridTable as a where
+                a.COUNT_CELLS_1 is distinct from (select count(*) from $gridTable as b where a.ID_GRID <> b.ID_GRID
+                    and abs(a.ID_ROW - b.ID_ROW) <= 1 and abs(a.ID_COL - b.ID_COL) <= 1)
+                or a.COUNT_WARM_1 is distinct from (select count(*) from $gridTable as b where a.ID_GRID <> b.ID_GRID
+                    and abs(a.ID_ROW - b.ID_ROW) <= 1 and abs(a.ID_COL - b.ID_COL) <= 1
+                    and b.LCZ_PRIMARY in (1,2,3,4,5,6,7,8,9,10,105))""").count)
     }
 
     @Test

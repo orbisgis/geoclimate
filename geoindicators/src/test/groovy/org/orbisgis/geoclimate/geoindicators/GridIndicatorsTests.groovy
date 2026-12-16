@@ -79,7 +79,7 @@ class GridIndicatorsTests {
         String grid_indicators = h2GIS.load("/tmp/grid_indicators.geojson", true)
         List nb_levels = [1, 2, 3]
         String grid_scale = Geoindicators.GridIndicators.multiscaleLCZGrid(h2GIS, grid_indicators, "id_grid", nb_levels)
-        for (int i in 1..nb_levels) {
+        for (int i in nb_levels) {
             def grid_lod = "grid_lod_$i"
             h2GIS.execute("""
             create index on $grid_scale(ID_ROW_LOD_${i}, ID_COL_LOD_${i});
