@@ -56,7 +56,7 @@ class GridIndicatorsTests {
         UPDATE grid SET lcz_primary= 2 WHERE id_row = 7 AND id_col = 8; 
         UPDATE grid SET lcz_primary= 2 WHERE id_row = 7 AND id_col = 9; 
         """.toString())
-        String grid_scale = Geoindicators.GridIndicators.multiscaleLCZGrid(h2GIS, "grid", "id_grid", 2)
+        String grid_scale = Geoindicators.GridIndicators.multiscaleLCZGrid(h2GIS, "grid", "id_grid", [1, 2])
 
         def values = h2GIS.firstRow("SELECT * EXCEPT(THE_GEOM) FROM $grid_scale  WHERE id_row = 2 AND id_col = 2 ".toString())
 

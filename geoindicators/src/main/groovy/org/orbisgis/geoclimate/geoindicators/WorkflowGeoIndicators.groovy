@@ -1737,6 +1737,14 @@ String rasterizeIndicators(JdbcDataSource datasource,
         }
     }
 
+    //Find the LCZ_LOD level + other necessary computation
+    def lcz_lod_levels = getLCZLodLevels(list_indicators_upper)
+    //The COUNT_WARM, LCZ_LOD and URBAN_SPRAWL indicators are computed from LCZ_PRIMARY
+    if ((window_sizes || lcz_lod_levels || list_indicators_upper.any { it.startsWith("URBAN_SPRAWL_") })
+            && !list_indicators_upper.contains("LCZ_PRIMARY")) {
+        list_indicators_upper << "LCZ_PRIMARY"
+    }
+
     // Needed for intermediate calculations...
     def tablesToJoinForWidth = [:]
 
@@ -1792,16 +1800,23 @@ String rasterizeIndicators(JdbcDataSource datasource,
                                 DROP TABLE IF EXISTS $resultsDistrib""")
                 tablesToDrop << resultsDistrib
                 indicatorTablesToJoin.put(distribLczTableInt, grid_column_identifier)
-                //We compute COUNT_WARM indicators
-                if(window_sizes){
+                //We compute COUNT_WARM and LCZ_LOD indicators
+                if(window_sizes || lcz_lod_levels){
                     String grid_lcz_primary_indexes =  postfix("grid_lcz_indexes")
                     datasource.createIndex(distribLczTableInt, grid_column_identifier)
                     datasource.execute("""DROP TABLE IF EXISTS ${grid_lcz_primary_indexes};
                     CREATE TABLE $grid_lcz_primary_indexes as 
                     select a.$grid_column_identifier, a.id_row, a.id_col, b.LCZ_PRIMARY FROM
                     $grid as a left join $distribLczTableInt as b on a.$grid_column_identifier=b.$grid_column_identifier;""")
-                    String grid_count_warm = Geoindicators.GridIndicators.gridCountCellsWarm(datasource, grid_lcz_primary_indexes, window_sizes)
-                    indicatorTablesToJoin.put(grid_count_warm, grid_column_identifier)
+                    if(window_sizes) {
+                        String grid_count_warm = Geoindicators.GridIndicators.gridCountCellsWarm(datasource, grid_lcz_primary_indexes, window_sizes)
+                        indicatorTablesToJoin.put(grid_count_warm, grid_column_identifier)
+                    }
+                    if(lcz_lod_levels) {
+                        String grid_lcz_lod = Geoindicators.GridIndicators.multiscaleLCZGrid(datasource, grid_lcz_primary_indexes,
+                                grid_column_identifier, lcz_lod_levels, false)
+                        indicatorTablesToJoin.put(grid_lcz_lod, grid_column_identifier)
+                    }
                     tablesToDrop<<grid_lcz_primary_indexes
                 }
             }
