@@ -487,7 +487,7 @@ class WorflowOSMTest extends WorkflowAbstractTest {
                                 "grid_indicators": [
                                         "x_size"    : 1000,
                                         "y_size"    : 1000,
-                                        "indicators": ["LAND_TYPE_FRACTION", "LCZ_PRIMARY"],
+                                        "indicators": ["LAND_TYPE_FRACTION", "LCZ_PRIMARY",  "LCZ_LOD_1"],
                                         "output"    : "asc"
                                 ]
                         ]
@@ -501,6 +501,21 @@ class WorflowOSMTest extends WorkflowAbstractTest {
         h2gis.execute("DROP TABLE IF EXISTS water_grid; CALL ASCREAD('${grid_file.getAbsolutePath()}', 'water_grid')")
         assertTrue h2gis.firstRow("select count(*) as count from water_grid").count == 6
         assertEquals(5, h2gis.firstRow("select count(*) as count from $gridTable where LCZ_PRIMARY is not null").count)
+        //Check the LCZ_LOD_1 columns
+        def columns = h2gis.getColumnNames(gridTable)
+        assertTrue(columns.containsAll(["ID_ROW_LOD_1", "ID_COL_LOD_1", "LCZ_PRIMARY_LOD_1", "LCZ_WARM_LOD_1", "LCZ_COOL_LOD_1"]))
+        //level 1 is computed
+        assertTrue(columns.findAll { it.contains("_LOD_") && !it.endsWith("_LOD_1") }.isEmpty())
+        //The cells without LCZ are kept
+        assertEquals(6, h2gis.getRowCount(gridTable))
+        //A cell with a LCZ always belongs to a block with a LCZ
+        assertEquals(0, h2gis.firstRow("select count(*) as count from $gridTable where LCZ_PRIMARY is not null and LCZ_PRIMARY_LOD_1 is null").count)
+        //The warm and cool cells of the blocks correspond to the 5 cells with a LCZ
+        assertEquals(5, h2gis.firstRow("""select sum(nb) as nb from (select distinct ID_ROW_LOD_1, ID_COL_LOD_1,
+                coalesce(LCZ_WARM_LOD_1, 0) + coalesce(LCZ_COOL_LOD_1, 0) as nb from $gridTable)""").nb as int)
+        def lod_file = new File("${directory + File.separator}osm_Pont-de-Veyle${File.separator}grid_indicators_lcz_primary_lod_1.asc")
+        h2gis.execute("DROP TABLE IF EXISTS lod_grid; CALL ASCREAD('${lod_file.getAbsolutePath()}', 'lod_grid')")
+        assertEquals(6, h2gis.firstRow("select count(*) as count from lod_grid").count)
     }
 
     @Test
