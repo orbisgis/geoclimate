@@ -1729,7 +1729,7 @@ String rasterizeIndicators(JdbcDataSource datasource,
 
     //Find the LCZ_LOD level + other necessary computation
     def lcz_lod_levels = getLCZLodLevels(list_indicators_upper)
-    //The COUNT_WARM, LCZ_LOD and URBAN_SPRAWL indicators are computed from LCZ_PRIMARY
+    //The LCZ_LOD and URBAN_SPRAWL indicators are computed from LCZ_PRIMARY
     if ((lcz_lod_levels || list_indicators_upper.any { it.startsWith("URBAN_SPRAWL_") })
             && !list_indicators_upper.contains("LCZ_PRIMARY")) {
         list_indicators_upper << "LCZ_PRIMARY"
@@ -1743,8 +1743,7 @@ String rasterizeIndicators(JdbcDataSource datasource,
     /*
     * Make aggregation process with previous grid and current rsu lcz
     */
-    if ((list_indicators_upper.intersect(["LCZ_FRACTION", "LCZ_PRIMARY", "URBAN_SPRAWL_AREAS", "URBAN_SPRAWL_DISTANCES", "URBAN_SPRAWL_COOL_DISTANCES"])|| window_sizes) && rsu_lcz)  {
-        def indicatorName = "LCZ_PRIMARY"
+    if ((list_indicators_upper.intersect(["LCZ_FRACTION", "LCZ_PRIMARY", "URBAN_SPRAWL_AREAS", "URBAN_SPRAWL_DISTANCES", "URBAN_SPRAWL_COOL_DISTANCES"])) && rsu_lcz)  {        def indicatorName = "LCZ_PRIMARY"
         String lczUpperScaleAreaStatistics = Geoindicators.GenericIndicators.upperScaleAreaStatistics(
                 datasource, grid, grid_column_identifier,
                 rsu_lcz, indicatorName, indicatorName,
@@ -1790,7 +1789,6 @@ String rasterizeIndicators(JdbcDataSource datasource,
                                 DROP TABLE IF EXISTS $resultsDistrib""")
                 tablesToDrop << resultsDistrib
                 indicatorTablesToJoin.put(distribLczTableInt, grid_column_identifier)
-                //We compute COUNT_WARM and LCZ_LOD indicators
                 //We compute the LCZ_LOD indicators
                 if(lcz_lod_levels){
                     String grid_lcz_primary_indexes =  postfix("grid_lcz_indexes")

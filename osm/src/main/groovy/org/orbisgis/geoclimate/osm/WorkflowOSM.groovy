@@ -962,6 +962,10 @@ def extractProcessingParameters(def processing_parameters) throws Exception {
                 }
                 def lcz_lod_levels = Geoindicators.WorkflowGeoIndicators.getLCZLodLevels(list_indicators)
                 if (allowedOutputIndicators) {
+                    def unknown_indicators = list_indicators - allowedOutputIndicators
+                    if (unknown_indicators) {
+                        warn "Unknown grid indicators, they are ignored : ${unknown_indicators.join(', ')}"
+                    }
                     //Update the RSU indicators list according the grid indicators
                     list_indicators.each { val ->
                         if (val.trim().toUpperCase() in ["LCZ_FRACTION", "LCZ_PRIMARY"]) {
