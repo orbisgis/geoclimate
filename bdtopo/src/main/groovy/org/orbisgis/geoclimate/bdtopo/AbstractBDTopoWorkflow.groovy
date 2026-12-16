@@ -588,13 +588,12 @@ abstract class AbstractBDTopoWorkflow extends BDTopoUtils {
                                                    "ASPECT_RATIO", "SVF", "HEIGHT_OF_ROUGHNESS_ELEMENTS",
                                                    "TERRAIN_ROUGHNESS", "PROJECTED_FACADE_DENSITY_DIR", "URBAN_SPRAWL_AREAS",
                                                    "URBAN_SPRAWL_DISTANCES", "URBAN_SPRAWL_COOL_DISTANCES", "STREET_WIDTH",
-                                                   "BUILDING_DIRECTION", "BUILDING_NUMBER"] + (1..9).collect { "LCZ_LOD_" + it } + (1..9).collect { "COUNT_WARM_" + it }
+                                                   "BUILDING_DIRECTION", "BUILDING_NUMBER"] + (1..9).collect { "LCZ_LOD_" + it }
                     list_indicators = list_indicators.collect { it.toString().trim().toUpperCase() }.unique()
                     def allowedOutputIndicators = list_indicators.findAll{
                         allowed_grid_indicators.contains(it)
                     }
                     def lcz_lod_levels = Geoindicators.WorkflowGeoIndicators.getLCZLodLevels(list_indicators)
-                    def count_warm_sizes = Geoindicators.WorkflowGeoIndicators.getCountWarmSizes(list_indicators)
 
                     if (allowedOutputIndicators) {
                         //Update the RSU indicators list according the grid indicators
@@ -605,7 +604,7 @@ abstract class AbstractBDTopoWorkflow extends BDTopoUtils {
                                 rsu_indicators_default.indicatorUse << "UTRF"
                             }
                         }
-                        if (lcz_lod_levels || count_warm_sizes || list_indicators.any { it.startsWith("URBAN_SPRAWL_") }) {
+                        if (lcz_lod_levels  || list_indicators.any { it.startsWith("URBAN_SPRAWL_") }) {
                             rsu_indicators_default.indicatorUse << "LCZ"
                         }
                         //Update the GRID indicators list if TARGET output is specified

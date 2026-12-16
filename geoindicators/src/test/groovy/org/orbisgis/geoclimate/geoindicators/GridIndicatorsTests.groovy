@@ -94,6 +94,28 @@ class GridIndicatorsTests {
     }
 
     @Test
+    void multiscaleLCZGridAdjacentCellsTest() {
+        h2GIS.execute("""
+    DROP TABLE IF EXISTS grid;
+    CREATE TABLE grid (id_grid INT, id_row INT, id_col INT, lcz_primary INT);
+    INSERT INTO grid VALUES (0, 1, 1, 1), (1, 1, 2, 2), (2, 1, 3, 5),
+                            (3, 2, 1, 6), (4, 2, 2, 3), (5, 2, 3, 8),
+                            (6, 3, 1, 9), (7, 3, 2, 105), (8, 3, 3, null);
+    """)
+        String grid_scale = Geoindicators.GridIndicators.multiscaleLCZGrid(h2GIS, "grid", "id_grid", [1], false)
+        def columns = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"].collect { "LCZ_PRIMARY_" + it }
+        //The central cell. There is no LCZ in the north-east cell
+        def values = h2GIS.firstRow("SELECT ${columns.join(",")} FROM $grid_scale WHERE id_grid = 4".toString())
+        assertEquals([105, null, 8, 5, 2, 1, 6, 9], columns.collect { values[it] })
+        //The lower left cell
+        values = h2GIS.firstRow("SELECT ${columns.join(",")} FROM $grid_scale WHERE id_grid = 0".toString())
+        assertEquals([6, 3, 2, null, null, null, null, null], columns.collect { values[it] })
+        //The columns of the input grid are not duplicated
+        assertTrue(h2GIS.getColumnNames(grid_scale).intersect(["ID_ROW", "ID_COL", "LCZ_PRIMARY", "LCZ_URBAN"]).isEmpty())
+        h2GIS.dropTable("grid", grid_scale)
+    }
+
+    @Test
     void gridDistancesTest1() {
         //Data for test
         h2GIS.execute("""
@@ -120,43 +142,6 @@ class GridIndicatorsTests {
         """.toString())
         String grid_distances = Geoindicators.GridIndicators.gridDistances(h2GIS, "polygons", "grid", "id")
         assertEquals(12, h2GIS.firstRow("select count(*) as count from $grid_distances where distance =0.5".toString()).count)
-    }
-
-    @Test
-    void gridCountCellsWarmTest1() {
-        h2GIS.execute("""
-        --Grid with random values between 1 and 5 (Urban LCZ)
-        DROP TABLE IF EXISTS grid;
-        CREATE TABLE grid AS SELECT  * EXCEPT(ID), id as id_grid, CEIL(RANDOM() * 10) AS lcz_primary FROM 
-        ST_MakeGrid('POLYGON((0 0, 9 0, 9 9, 0 0))'::GEOMETRY, 1, 1);
-        
-        --Add some vegetation cells
-        UPDATE grid SET lcz_primary= 102 WHERE id_row = 2 AND id_col = 2;
-        UPDATE grid SET lcz_primary= 102 WHERE id_row>3 and id_row<6 AND id_col>3 and id_col<6;
-        """)
-        h2GIS.save("grid", "/tmp/grid.fgb", true)
-        String grid_stats = Geoindicators.GridIndicators.gridCountCellsWarm(h2GIS, "grid", [1])
-
-        def expectedValues = [72: [count_cells_1: 3, count_warm_1: 3],
-                              40: [count_cells_1: 8, count_warm_1: 5],
-                              1: [count_cells_1: 5, count_warm_1: 4]]
-
-        expectedValues.each { it ->
-            def values = it.value
-            def valuesRes = h2GIS.rows("SELECT count_cells_1, count_warm_1 from $grid_stats where id_grid = ${it.key}")
-            assertEquals(values.count_cells_1, valuesRes.count_cells_1[0])
-            assertEquals(values.count_warm_1, valuesRes.count_warm_1[0])
-        }
-    }
-
-    @Test
-    void gridCountCellsWarmTest2() {
-        assertThrows(Exception.class, () -> Geoindicators.GridIndicators.gridCountCellsWarm(h2GIS, "grid", [-1, 2, 3, 4]))
-    }
-
-    @Test
-    void gridCountCellsWarmTest3() {
-        assertThrows(Exception.class, () -> Geoindicators.GridIndicators.gridCountCellsWarm(h2GIS, "grid", [5, 2, 3, 50]))
     }
 
     @Test

@@ -990,9 +990,9 @@ class WorflowOSMTest extends WorkflowAbstractTest {
     //Integration tests
     @Disabled
     void testOSMConfigurationFile() {
-        def configFile = getClass().getResource("config/osm_workflow_placename_folderoutput.json").toURI()
+        def configFile = new File("/tmp/osm_lorient.json").toURI()
         //configFile =getClass().getResource("config/osm_workflow_envelope_folderoutput.json").toURI()
-        OSM.WorkflowOSM.workflow(configFile)
+        OSM.WorkflowOSM.workflow("/tmp/osm_lorient.json")
     }
 
     @Test
