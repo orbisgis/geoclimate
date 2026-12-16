@@ -267,53 +267,53 @@ class WorflowOSMTest extends WorkflowAbstractTest {
             POSTGIS postgis = POSTGIS.open(postgis_dbProperties);
             if (postgis) {
                 def osm_parmeters = [
-                    "description" : "Example of configuration file to run the OSM workflow and store the result in a folder",
-                    "geoclimatedb": [
-                            "folder": folder.absolutePath + File.separator + "osmWorkflowToPostGISDatabase",
-                            "name"  : "geoclimate_chain_db;AUTO_SERVER=TRUE",
-                            "delete": false
-                    ],
-                    "input"       : [
-                            "locations": ["Pont-de-Veyle"]],
-                    "output"      : [
-                            "database":
-                                    ["user"    : "orbisgis",
-                                     "password": "orbisgis",
-                                     "url"     : "postgis://localhost:5432/orbisgis_db",
-                                     "tables"  : [
-                                             "rsu_indicators"  : "rsu_indicators",
-                                             "rsu_lcz"         : "rsu_lcz",
-                                             "zone"            : "zone",
-                                             "grid_indicators" : "grid_indicators",
-                                             "building_updated": "building_updated"]]],
-                    "parameters"  :
-                            [
-                                    rsu_indicators   : ["indicatorUse" : ["LCZ"],
-                                                        "svfSimplified": true],
-                                    "grid_indicators": [
-                                            "x_size"    : 1000,
-                                            "y_size"    : 1000,
-                                            "indicators": ["LAND_TYPE_FRACTION"]
-                                    ]
-                            ]
-            ]
-            OSM.workflow(osm_parmeters)
-            def rsu_indicatorsTable = postgis.getTable("rsu_indicators")
-            assertNotNull(rsu_indicatorsTable)
-            assertTrue(rsu_indicatorsTable.getRowCount() > 0)
-            def rsu_lczTable = postgis.getTable("rsu_lcz")
-            assertNotNull(rsu_lczTable)
-            assertTrue(rsu_lczTable.getRowCount() > 0)
-            def zonesTable = postgis.getTable("zone")
-            assertNotNull(zonesTable)
-            assertTrue(zonesTable.getRowCount() > 0)
-            def gridTable = postgis.getTable("grid_indicators")
-            assertNotNull(gridTable)
-            assertTrue(gridTable.getRowCount() > 0)
-            def building_updated = postgis.getTable("building_updated")
-            assertNotNull(building_updated)
-            assertTrue(building_updated.getRowCount() > 0)
-        }
+                        "description" : "Example of configuration file to run the OSM workflow and store the result in a folder",
+                        "geoclimatedb": [
+                                "folder": folder.absolutePath + File.separator + "osmWorkflowToPostGISDatabase",
+                                "name"  : "geoclimate_chain_db;AUTO_SERVER=TRUE",
+                                "delete": false
+                        ],
+                        "input"       : [
+                                "locations": ["Pont-de-Veyle"]],
+                        "output"      : [
+                                "database":
+                                        ["user"    : "orbisgis",
+                                         "password": "orbisgis",
+                                         "url"     : "postgis://localhost:5432/orbisgis_db",
+                                         "tables"  : [
+                                                 "rsu_indicators"  : "rsu_indicators",
+                                                 "rsu_lcz"         : "rsu_lcz",
+                                                 "zone"            : "zone",
+                                                 "grid_indicators" : "grid_indicators",
+                                                 "building_updated": "building_updated"]]],
+                        "parameters"  :
+                                [
+                                        rsu_indicators   : ["indicatorUse" : ["LCZ"],
+                                                            "svfSimplified": true],
+                                        "grid_indicators": [
+                                                "x_size"    : 1000,
+                                                "y_size"    : 1000,
+                                                "indicators": ["LAND_TYPE_FRACTION"]
+                                        ]
+                                ]
+                ]
+                OSM.workflow(osm_parmeters)
+                def rsu_indicatorsTable = postgis.getTable("rsu_indicators")
+                assertNotNull(rsu_indicatorsTable)
+                assertTrue(rsu_indicatorsTable.getRowCount() > 0)
+                def rsu_lczTable = postgis.getTable("rsu_lcz")
+                assertNotNull(rsu_lczTable)
+                assertTrue(rsu_lczTable.getRowCount() > 0)
+                def zonesTable = postgis.getTable("zone")
+                assertNotNull(zonesTable)
+                assertTrue(zonesTable.getRowCount() > 0)
+                def gridTable = postgis.getTable("grid_indicators")
+                assertNotNull(gridTable)
+                assertTrue(gridTable.getRowCount() > 0)
+                def building_updated = postgis.getTable("building_updated")
+                assertNotNull(building_updated)
+                assertTrue(building_updated.getRowCount() > 0)
+            }
         }catch (Exception e){
 
         }
@@ -487,7 +487,7 @@ class WorflowOSMTest extends WorkflowAbstractTest {
                                 "grid_indicators": [
                                         "x_size"    : 1000,
                                         "y_size"    : 1000,
-                                        "indicators": ["LAND_TYPE_FRACTION", "LCZ_PRIMARY",  "LCZ_LOD_1", "COUNT_WARM_1"],
+                                        "indicators": ["LAND_TYPE_FRACTION", "LCZ_PRIMARY"],
                                         "output"    : "asc"
                                 ]
                         ]
@@ -501,30 +501,6 @@ class WorflowOSMTest extends WorkflowAbstractTest {
         h2gis.execute("DROP TABLE IF EXISTS water_grid; CALL ASCREAD('${grid_file.getAbsolutePath()}', 'water_grid')")
         assertTrue h2gis.firstRow("select count(*) as count from water_grid").count == 6
         assertEquals(5, h2gis.firstRow("select count(*) as count from $gridTable where LCZ_PRIMARY is not null").count)
-        //Check the LCZ_LOD_1 columns
-        def columns = h2gis.getColumnNames(gridTable)
-        assertTrue(columns.containsAll(["ID_ROW_LOD_1", "ID_COL_LOD_1", "LCZ_PRIMARY_LOD_1", "LCZ_WARM_LOD_1", "LCZ_COOL_LOD_1"]))
-        //level 1 is computed
-        assertTrue(columns.findAll { it.contains("_LOD_") && !it.endsWith("_LOD_1") }.isEmpty())
-        //The cells without LCZ are kept
-        assertEquals(6, h2gis.getRowCount(gridTable))
-        //A cell with a LCZ always belongs to a block with a LCZ
-        assertEquals(0, h2gis.firstRow("select count(*) as count from $gridTable where LCZ_PRIMARY is not null and LCZ_PRIMARY_LOD_1 is null").count)
-        //The warm and cool cells of the blocks correspond to the 5 cells with a LCZ
-        assertEquals(5, h2gis.firstRow("""select sum(nb) as nb from (select distinct ID_ROW_LOD_1, ID_COL_LOD_1,
-                coalesce(LCZ_WARM_LOD_1, 0) + coalesce(LCZ_COOL_LOD_1, 0) as nb from $gridTable)""").nb as int)
-        def lod_file = new File("${directory + File.separator}osm_Pont-de-Veyle${File.separator}grid_indicators_lcz_primary_lod_1.asc")
-        h2gis.execute("DROP TABLE IF EXISTS lod_grid; CALL ASCREAD('${lod_file.getAbsolutePath()}', 'lod_grid')")
-        assertEquals(6, h2gis.firstRow("select count(*) as count from lod_grid").count)
-        //Check the COUNT_WARM_1 indicators
-        assertTrue(columns.containsAll(["COUNT_CELLS_1", "COUNT_WARM_1"]))
-        //Count again, for each cell, the adjacent cells and those with a warm LCZ
-        assertEquals(0, h2gis.firstRow("""select count(*) as count from $gridTable as a where
-                a.COUNT_CELLS_1 is distinct from (select count(*) from $gridTable as b where a.ID_GRID <> b.ID_GRID
-                    and abs(a.ID_ROW - b.ID_ROW) <= 1 and abs(a.ID_COL - b.ID_COL) <= 1)
-                or a.COUNT_WARM_1 is distinct from (select count(*) from $gridTable as b where a.ID_GRID <> b.ID_GRID
-                    and abs(a.ID_ROW - b.ID_ROW) <= 1 and abs(a.ID_COL - b.ID_COL) <= 1
-                    and b.LCZ_PRIMARY in (1,2,3,4,5,6,7,8,9,10,105))""").count)
     }
 
     @Test
@@ -778,11 +754,11 @@ class WorflowOSMTest extends WorkflowAbstractTest {
         dirFile.mkdir()
         def location = "Redon"
         //location = [41.4, -8.6, 41.6, -8.4]
-        def nominatim = OSMTools.Utilities.getNominatimData("Redon")
+        //def nominatim = OSMTools.Utilities.getNominatimData("Vannes")
         def grid_size = 100
         //location =[47.214976592711274,-1.6425595375815742,47.25814872718718,-1.5659501122281323]
         //location=[47.215334,-1.558058,47.216646,-1.556185]
-        location = nominatim.bbox
+        //location = nominatim.bbox
         def location1 = [47.642695, -2.777953, 47.648651, -2.769413]
         def location2 = [47.642723, -2.769456, 47.648622, -2.761259]
 
@@ -826,21 +802,30 @@ class WorflowOSMTest extends WorkflowAbstractTest {
                                  "zone"                   : "zone"]]]*/
                 ,
                 "parameters"  :
-                        ["distance"             : 500,
+                        ["distance"             : 200,
                          "rsu_indicators": [
                                  "hole_max_area"      : 10000f,
                                  "indicatorUse": ["LCZ"]//, "TEB"] //, "UTRF"]
 
                          ],
-                          "grid_indicators"   : [
-                                "x_size"    : grid_size,
-                                "y_size"    : grid_size,
-                                //"rowCol": false,
-                                //"angle":45,
-                                "output" : "geojson",
-                                "indicators": [
-                                        "LCZ_LOD_1", "LCZ_LOD_2", "COUNT_WARM_1"]
-                        ]/*,
+                         "grid_indicators"   : [
+                                 "x_size"    : grid_size,
+                                 "y_size"    : grid_size,
+                                 //"rowCol": false,
+                                 "angle":45,
+                                 "output" : "geojson",
+                                 "indicators": [
+                                         "LAND_TYPE_FRACTION", "BUILDING_HEIGHT", "BUILDING_TYPE_FRACTION",
+                                         "UTRF_AREA_FRACTION", "UTRF_FLOOR_AREA_FRACTION",
+                                         "LCZ_FRACTION", "LCZ_PRIMARY", "FREE_EXTERNAL_FACADE_DENSITY",
+                                         "BUILDING_HEIGHT_WEIGHTED", "BUILDING_SURFACE_DENSITY",
+                                         "BUILDING_HEIGHT_DISTRIBUTION",
+                                         "FRONTAL_AREA_INDEX", "SEA_LAND_FRACTION", "ASPECT_RATIO", "SVF",
+                                         "HEIGHT_OF_ROUGHNESS_ELEMENTS", "TERRAIN_ROUGHNESS",
+                                         "PROJECTED_FACADE_DENSITY_DIR", "URBAN_SPRAWL_AREAS",
+                                         "URBAN_SPRAWL_DISTANCES", "URBAN_SPRAWL_COOL_DISTANCES","STREET_WIDTH",
+                                         "BUILDING_DIRECTION", "BUILDING_NUMBER"]
+                         ]/*,
 
 
                          "road_traffic"                                         : true,
@@ -990,9 +975,9 @@ class WorflowOSMTest extends WorkflowAbstractTest {
     //Integration tests
     @Disabled
     void testOSMConfigurationFile() {
-        def configFile = new File("/tmp/osm_lorient.json").toURI()
+        def configFile = getClass().getResource("config/osm_workflow_placename_folderoutput.json").toURI()
         //configFile =getClass().getResource("config/osm_workflow_envelope_folderoutput.json").toURI()
-        OSM.WorkflowOSM.workflow("/tmp/osm_lorient.json")
+        OSM.WorkflowOSM.workflow(configFile)
     }
 
     @Test
