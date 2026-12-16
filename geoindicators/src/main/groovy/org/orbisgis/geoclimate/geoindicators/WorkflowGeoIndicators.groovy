@@ -1685,7 +1685,6 @@ def computeZoneStats(JdbcDataSource datasource, String zone, String building_ind
  * @param priorities priorities between the different types of lands
  * @param buildHeightListLayersBottom bottom heights of the vertical layers used for the building height
  * distribution and the frontal area index distribution (default getBuildHeightListLayersBottom())
- * @param lcz_lod level to aggregate the LCZ on the grid. Set by default to -1
  * @param buildingTable name
  * @param roadTable name
  * @param railTable name
@@ -1729,13 +1728,7 @@ String rasterizeIndicators(JdbcDataSource datasource,
     indicatorTablesToJoin.put(grid, grid_column_identifier)
 
     //We check if the COUNT_WARM indicators must be computed.
-    //If yes we collect all window sizes
-    def window_sizes=[]
-    list_indicators_upper.each{
-        if(it.startsWith("COUNT_WARM_")){
-            window_sizes<< Integer.valueOf(it.substring(11, it.length()))
-        }
-    }
+    def window_sizes = getCountWarmSizes(list_indicators_upper)
 
     //Find the LCZ_LOD level + other necessary computation
     def lcz_lod_levels = getLCZLodLevels(list_indicators_upper)
@@ -2554,5 +2547,21 @@ static List getLCZLodLevels(List list_indicators) throws Exception {
                     throw new IllegalArgumentException("Invalid grid indicator ${it}. Please use LCZ_LOD_n with n between 1 and 9".toString())
                 }
                 return it.substring(8) as Integer
+            }.unique().sort()
+}
+
+/**
+ * Return the window sizes of the COUNT_WARM_n indicators
+ * @param list_indicators
+ * @return list of window sizes
+ */
+static List getCountWarmSizes(List list_indicators) throws Exception {
+    return list_indicators.collect { it.toString().trim().toUpperCase() }
+            .findAll { it.startsWith("COUNT_WARM") }
+            .collect {
+                if (!(it ==~ /COUNT_WARM_[1-9]/)) {
+                    throw new IllegalArgumentException("Invalid grid indicator ${it}. Please use COUNT_WARM_n with n between 1 and 9".toString())
+                }
+                return it.substring(11) as Integer
             }.unique().sort()
 }

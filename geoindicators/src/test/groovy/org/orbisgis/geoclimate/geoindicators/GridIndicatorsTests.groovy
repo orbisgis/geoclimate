@@ -75,10 +75,9 @@ class GridIndicatorsTests {
 
     @Test
     @Disabled
-    //Todo a test that shows how to create the a geom layer for each lod
     void multiscaleLCZGridGeomTest() {
         String grid_indicators = h2GIS.load("/tmp/grid_indicators.geojson", true)
-        int nb_levels = [1, 2, 3]
+        List nb_levels = [1, 2, 3]
         String grid_scale = Geoindicators.GridIndicators.multiscaleLCZGrid(h2GIS, grid_indicators, "id_grid", nb_levels)
         for (int i in 1..nb_levels) {
             def grid_lod = "grid_lod_$i"
