@@ -615,9 +615,9 @@ Map osm_processing(JdbcDataSource h2gis_datasource, def processing_parameters, d
                     double angle = grid_indicators_params.angle ?: 0
                     def grid_zone
                     if(grid_indicators_params.domain=="zone_extended") { //Must the forced due to the zone parameter
-                        grid_zone = h2gis_datasource.getExtent(utm_extended_bbox_table)
+                        grid_zone = Geoindicators.WorkflowGeoIndicators.getConvexHull(h2gis_datasource, utm_extended_bbox_table)
                     }else if(grid_indicators_params.domain==null && domain=="zone_extended"){
-                        grid_zone = h2gis_datasource.getExtent(utm_extended_bbox_table)
+                        grid_zone = Geoindicators.WorkflowGeoIndicators.getConvexHull(h2gis_datasource, utm_extended_bbox_table)
                     }else{
                         //Use the convexhull, otherwise a rotated grid is larger than necessary
                         grid_zone = Geoindicators.WorkflowGeoIndicators.getConvexHull(h2gis_datasource, utm_zone_table)

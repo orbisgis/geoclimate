@@ -778,11 +778,11 @@ class WorflowOSMTest extends WorkflowAbstractTest {
         dirFile.mkdir()
         def location = "Redon"
         //location = [41.4, -8.6, 41.6, -8.4]
-        //def nominatim = OSMTools.Utilities.getNominatimData("Vannes")
+        def nominatim = OSMTools.Utilities.getNominatimData("Redon")
         def grid_size = 100
         //location =[47.214976592711274,-1.6425595375815742,47.25814872718718,-1.5659501122281323]
         //location=[47.215334,-1.558058,47.216646,-1.556185]
-        //location = nominatim.bbox
+        location = nominatim.bbox
         def location1 = [47.642695, -2.777953, 47.648651, -2.769413]
         def location2 = [47.642723, -2.769456, 47.648622, -2.761259]
 
@@ -826,7 +826,7 @@ class WorflowOSMTest extends WorkflowAbstractTest {
                                  "zone"                   : "zone"]]]*/
                 ,
                 "parameters"  :
-                        ["distance"             : 200,
+                        ["distance"             : 500,
                          "rsu_indicators": [
                                  "hole_max_area"      : 10000f,
                                  "indicatorUse": ["LCZ"]//, "TEB"] //, "UTRF"]
@@ -836,19 +836,10 @@ class WorflowOSMTest extends WorkflowAbstractTest {
                                 "x_size"    : grid_size,
                                 "y_size"    : grid_size,
                                 //"rowCol": false,
-                                "angle":45,
+                                //"angle":45,
                                 "output" : "geojson",
                                 "indicators": [
-                                        "LAND_TYPE_FRACTION", "BUILDING_HEIGHT", "BUILDING_TYPE_FRACTION",
-                                        "UTRF_AREA_FRACTION", "UTRF_FLOOR_AREA_FRACTION",
-                                        "LCZ_FRACTION", "LCZ_PRIMARY", "FREE_EXTERNAL_FACADE_DENSITY",
-                                        "BUILDING_HEIGHT_WEIGHTED", "BUILDING_SURFACE_DENSITY",
-                                        "BUILDING_HEIGHT_DISTRIBUTION",
-                                        "FRONTAL_AREA_INDEX", "SEA_LAND_FRACTION", "ASPECT_RATIO", "SVF",
-                                        "HEIGHT_OF_ROUGHNESS_ELEMENTS", "TERRAIN_ROUGHNESS",
-                                        "PROJECTED_FACADE_DENSITY_DIR", "URBAN_SPRAWL_AREAS",
-                                        "URBAN_SPRAWL_DISTANCES", "URBAN_SPRAWL_COOL_DISTANCES","STREET_WIDTH",
-                                        "BUILDING_DIRECTION", "BUILDING_NUMBER"]
+                                        "LCZ_LOD_1", "LCZ_LOD_2", "COUNT_WARM_1"]
                         ]/*,
 
 

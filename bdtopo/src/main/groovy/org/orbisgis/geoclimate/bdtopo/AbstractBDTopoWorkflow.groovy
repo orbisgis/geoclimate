@@ -922,9 +922,9 @@ abstract class AbstractBDTopoWorkflow extends BDTopoUtils {
             double angle = grid_indicators_params.angle ?: 0
             def grid_zone
             if (grid_indicators_params.domain == "zone_extended") { //Must the forced due to the zone parameter
-                grid_zone = h2gis_datasource.getExtent(results.zone_extended)
+                grid_zone = Geoindicators.WorkflowGeoIndicators.getConvexHull(h2gis_datasource, results.zone_extended)
             } else if (grid_indicators_params.domain == null && processing_parameters.domain == "zone_extended") {
-                grid_zone = h2gis_datasource.getExtent(results.zone_extended)
+                grid_zone = Geoindicators.WorkflowGeoIndicators.getConvexHull(h2gis_datasource, results.zone_extended)
             } else {
                 //Use the convexhull, otherwise a rotated grid is larger than necessary
                 grid_zone = Geoindicators.WorkflowGeoIndicators.getConvexHull(h2gis_datasource, results.zone)
