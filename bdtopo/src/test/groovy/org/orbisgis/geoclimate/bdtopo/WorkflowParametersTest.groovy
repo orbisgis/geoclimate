@@ -81,8 +81,8 @@ class WorkflowParametersTest {
                     "rsu_indicators" : ["indicatorUse": ["TEB"]],
                     "grid_indicators": [
                             "x_size"    : 1000, "y_size": 1000,
-                            "indicators": ["LanD_TYPE_FraCTION", " lcz_primary ", "count_warm_3", "LAND_TYPE_FRACTION"]]])
-            assertEquals(["LAND_TYPE_FRACTION", "LCZ_PRIMARY", "COUNT_WARM_3"], params.grid_indicators.indicators)
+                            "indicators": ["LanD_TYPE_FraCTION", " lcz_primary ", "lcz_lod_3", "LAND_TYPE_FRACTION"]]])
+            assertEquals(["LAND_TYPE_FRACTION", "LCZ_PRIMARY", "LCZ_LOD_3"], params.grid_indicators.indicators)
             assertTrue(params.rsu_indicators.indicatorUse.contains("LCZ"))
         }
         assertThrows(Exception.class, () -> new BDTopoV3Workflow().extractProcessingParameters([

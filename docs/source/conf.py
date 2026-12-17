@@ -25,6 +25,8 @@ extensions = [
     'myst_parser',
 ]
 
+# Create a link target for the Markdown titles
+myst_heading_anchors = 3
 
 source_suffix = {
     '.rst': 'restructuredtext',

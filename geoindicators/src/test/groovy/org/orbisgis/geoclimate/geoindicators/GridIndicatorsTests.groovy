@@ -56,17 +56,17 @@ class GridIndicatorsTests {
         UPDATE grid SET lcz_primary= 2 WHERE id_row = 7 AND id_col = 8; 
         UPDATE grid SET lcz_primary= 2 WHERE id_row = 7 AND id_col = 9; 
         """.toString())
-        String grid_scale = Geoindicators.GridIndicators.multiscaleLCZGrid(h2GIS, "grid", "id_grid", 2)
+        String grid_scale = Geoindicators.GridIndicators.multiscaleLCZGrid(h2GIS, "grid", "id_grid", [1, 2])
 
         def values = h2GIS.firstRow("SELECT * EXCEPT(THE_GEOM) FROM $grid_scale  WHERE id_row = 2 AND id_col = 2 ".toString())
 
-        def expectedValues = [ID_COL: 2, ID_ROW: 2, ID_GRID: 10, LCZ_PRIMARY: 2, LCZ_PRIMARY_N: 104, LCZ_PRIMARY_NE: 104, LCZ_PRIMARY_E: 104, LCZ_PRIMARY_SE: 104, LCZ_PRIMARY_S: 104, LCZ_PRIMARY_SW: 104, LCZ_PRIMARY_W: 104, LCZ_PRIMARY_NW: 104, LCZ_WARM: 1, ID_ROW_LOD_1: 1, ID_COL_LOD_1: 0, LCZ_WARM_LOD_1: 1, LCZ_COOL_LOD_1: 8, LCZ_PRIMARY_LOD_1: 104, LCZ_PRIMARY_N_LOD_1: 104, LCZ_PRIMARY_NE_LOD_1: 2, LCZ_PRIMARY_E_LOD_1: 104, LCZ_PRIMARY_SE_LOD_1: null, LCZ_PRIMARY_S_LOD_1: null, LCZ_PRIMARY_SW_LOD_1: null, LCZ_PRIMARY_W_LOD_1: null, LCZ_PRIMARY_NW_LOD_1: null, LCZ_WARM_N_LOD_1: null, LCZ_WARM_NE_LOD_1: 4, LCZ_WARM_E_LOD_1: null, LCZ_WARM_SE_LOD_1: null, LCZ_WARM_S_LOD_1: null, LCZ_WARM_SW_LOD_1: null, LCZ_WARM_W_LOD_1: null, LCZ_WARM_NW_LOD_1: null, ID_ROW_LOD_2: 1, ID_COL_LOD_2: 1, LCZ_WARM_LOD_2: 10, LCZ_COOL_LOD_2: 71, LCZ_PRIMARY_LOD_2: 104, LCZ_PRIMARY_N_LOD_2: null, LCZ_PRIMARY_NE_LOD_2: null, LCZ_PRIMARY_E_LOD_2: null, LCZ_PRIMARY_SE_LOD_2: null, LCZ_PRIMARY_S_LOD_2: null, LCZ_PRIMARY_SW_LOD_2: null, LCZ_PRIMARY_W_LOD_2: null, LCZ_PRIMARY_NW_LOD_2: null, LCZ_WARM_N_LOD_2: null, LCZ_WARM_NE_LOD_2: null, LCZ_WARM_E_LOD_2: null, LCZ_WARM_SE_LOD_2: null, LCZ_WARM_S_LOD_2: null, LCZ_WARM_SW_LOD_2: null, LCZ_WARM_W_LOD_2: null, LCZ_WARM_NW_LOD_2: null]
+        def expectedValues = [ID_COL: 2, ID_ROW: 2, ID_GRID: 10, LCZ_PRIMARY: 2, LCZ_PRIMARY_N: 104, LCZ_PRIMARY_NE: 104, LCZ_PRIMARY_E: 104, LCZ_PRIMARY_SE: 104, LCZ_PRIMARY_S: 104, LCZ_PRIMARY_SW: 104, LCZ_PRIMARY_W: 104, LCZ_PRIMARY_NW: 104, LCZ_URBAN: 1, ID_ROW_LOD_1: 1, ID_COL_LOD_1: 0, LCZ_URBAN_LOD_1: 1, LCZ_NATURAL_LOD_1: 8, LCZ_PRIMARY_LOD_1: 104, LCZ_PRIMARY_N_LOD_1: 104, LCZ_PRIMARY_NE_LOD_1: 2, LCZ_PRIMARY_E_LOD_1: 104, LCZ_PRIMARY_SE_LOD_1: null, LCZ_PRIMARY_S_LOD_1: null, LCZ_PRIMARY_SW_LOD_1: null, LCZ_PRIMARY_W_LOD_1: null, LCZ_PRIMARY_NW_LOD_1: null, LCZ_URBAN_N_LOD_1: null, LCZ_URBAN_NE_LOD_1: 4, LCZ_URBAN_E_LOD_1: null, LCZ_URBAN_SE_LOD_1: null, LCZ_URBAN_S_LOD_1: null, LCZ_URBAN_SW_LOD_1: null, LCZ_URBAN_W_LOD_1: null, LCZ_URBAN_NW_LOD_1: null, ID_ROW_LOD_2: 1, ID_COL_LOD_2: 1, LCZ_URBAN_LOD_2: 10, LCZ_NATURAL_LOD_2: 71, LCZ_PRIMARY_LOD_2: 104, LCZ_PRIMARY_N_LOD_2: null, LCZ_PRIMARY_NE_LOD_2: null, LCZ_PRIMARY_E_LOD_2: null, LCZ_PRIMARY_SE_LOD_2: null, LCZ_PRIMARY_S_LOD_2: null, LCZ_PRIMARY_SW_LOD_2: null, LCZ_PRIMARY_W_LOD_2: null, LCZ_PRIMARY_NW_LOD_2: null, LCZ_URBAN_N_LOD_2: null, LCZ_URBAN_NE_LOD_2: null, LCZ_URBAN_E_LOD_2: null, LCZ_URBAN_SE_LOD_2: null, LCZ_URBAN_S_LOD_2: null, LCZ_URBAN_SW_LOD_2: null, LCZ_URBAN_W_LOD_2: null, LCZ_URBAN_NW_LOD_2: null]
 
         assertTrue(values == expectedValues)
 
         values = h2GIS.firstRow("SELECT * EXCEPT(THE_GEOM) FROM $grid_scale  WHERE id_row = 5 AND id_col = 5 ".toString())
 
-        expectedValues = [ID_COL: 5, ID_ROW: 5, ID_GRID: 40, LCZ_PRIMARY: 102, LCZ_PRIMARY_N: 2, LCZ_PRIMARY_NE: 2, LCZ_PRIMARY_E: 2, LCZ_PRIMARY_SE: 104, LCZ_PRIMARY_S: 104, LCZ_PRIMARY_SW: 104, LCZ_PRIMARY_W: 104, LCZ_PRIMARY_NW: 2, LCZ_WARM: 4, ID_ROW_LOD_1: 2, ID_COL_LOD_1: 1, LCZ_WARM_LOD_1: 4, LCZ_COOL_LOD_1: 5, LCZ_PRIMARY_LOD_1: 2, LCZ_PRIMARY_N_LOD_1: 104, LCZ_PRIMARY_NE_LOD_1: 2, LCZ_PRIMARY_E_LOD_1: 104, LCZ_PRIMARY_SE_LOD_1: 104, LCZ_PRIMARY_S_LOD_1: 104, LCZ_PRIMARY_SW_LOD_1: 104, LCZ_PRIMARY_W_LOD_1: 104, LCZ_PRIMARY_NW_LOD_1: 104, LCZ_WARM_N_LOD_1: null, LCZ_WARM_NE_LOD_1: 5, LCZ_WARM_E_LOD_1: null, LCZ_WARM_SE_LOD_1: null, LCZ_WARM_S_LOD_1: null, LCZ_WARM_SW_LOD_1: 1, LCZ_WARM_W_LOD_1: null, LCZ_WARM_NW_LOD_1: null, ID_ROW_LOD_2: 1, ID_COL_LOD_2: 1, LCZ_WARM_LOD_2: 10, LCZ_COOL_LOD_2: 71, LCZ_PRIMARY_LOD_2: 104, LCZ_PRIMARY_N_LOD_2: null, LCZ_PRIMARY_NE_LOD_2: null, LCZ_PRIMARY_E_LOD_2: null, LCZ_PRIMARY_SE_LOD_2: null, LCZ_PRIMARY_S_LOD_2: null, LCZ_PRIMARY_SW_LOD_2: null, LCZ_PRIMARY_W_LOD_2: null, LCZ_PRIMARY_NW_LOD_2: null, LCZ_WARM_N_LOD_2: null, LCZ_WARM_NE_LOD_2: null, LCZ_WARM_E_LOD_2: null, LCZ_WARM_SE_LOD_2: null, LCZ_WARM_S_LOD_2: null, LCZ_WARM_SW_LOD_2: null, LCZ_WARM_W_LOD_2: null, LCZ_WARM_NW_LOD_2: null]
+        expectedValues = [ID_COL: 5, ID_ROW: 5, ID_GRID: 40, LCZ_PRIMARY: 102, LCZ_PRIMARY_N: 2, LCZ_PRIMARY_NE: 2, LCZ_PRIMARY_E: 2, LCZ_PRIMARY_SE: 104, LCZ_PRIMARY_S: 104, LCZ_PRIMARY_SW: 104, LCZ_PRIMARY_W: 104, LCZ_PRIMARY_NW: 2, LCZ_URBAN: 4, ID_ROW_LOD_1: 2, ID_COL_LOD_1: 1, LCZ_URBAN_LOD_1: 4, LCZ_NATURAL_LOD_1: 5, LCZ_PRIMARY_LOD_1: 2, LCZ_PRIMARY_N_LOD_1: 104, LCZ_PRIMARY_NE_LOD_1: 2, LCZ_PRIMARY_E_LOD_1: 104, LCZ_PRIMARY_SE_LOD_1: 104, LCZ_PRIMARY_S_LOD_1: 104, LCZ_PRIMARY_SW_LOD_1: 104, LCZ_PRIMARY_W_LOD_1: 104, LCZ_PRIMARY_NW_LOD_1: 104, LCZ_URBAN_N_LOD_1: null, LCZ_URBAN_NE_LOD_1: 5, LCZ_URBAN_E_LOD_1: null, LCZ_URBAN_SE_LOD_1: null, LCZ_URBAN_S_LOD_1: null, LCZ_URBAN_SW_LOD_1: 1, LCZ_URBAN_W_LOD_1: null, LCZ_URBAN_NW_LOD_1: null, ID_ROW_LOD_2: 1, ID_COL_LOD_2: 1, LCZ_URBAN_LOD_2: 10, LCZ_NATURAL_LOD_2: 71, LCZ_PRIMARY_LOD_2: 104, LCZ_PRIMARY_N_LOD_2: null, LCZ_PRIMARY_NE_LOD_2: null, LCZ_PRIMARY_E_LOD_2: null, LCZ_PRIMARY_SE_LOD_2: null, LCZ_PRIMARY_S_LOD_2: null, LCZ_PRIMARY_SW_LOD_2: null, LCZ_PRIMARY_W_LOD_2: null, LCZ_PRIMARY_NW_LOD_2: null, LCZ_URBAN_N_LOD_2: null, LCZ_URBAN_NE_LOD_2: null, LCZ_URBAN_E_LOD_2: null, LCZ_URBAN_SE_LOD_2: null, LCZ_URBAN_S_LOD_2: null, LCZ_URBAN_SW_LOD_2: null, LCZ_URBAN_W_LOD_2: null, LCZ_URBAN_NW_LOD_2: null]
 
         assertTrue(values == expectedValues)
 
@@ -75,12 +75,11 @@ class GridIndicatorsTests {
 
     @Test
     @Disabled
-    //Todo a test that shows how to create the a geom layer for each lod
     void multiscaleLCZGridGeomTest() {
         String grid_indicators = h2GIS.load("/tmp/grid_indicators.geojson", true)
-        int nb_levels = 3
+        List nb_levels = [1, 2, 3]
         String grid_scale = Geoindicators.GridIndicators.multiscaleLCZGrid(h2GIS, grid_indicators, "id_grid", nb_levels)
-        for (int i in 1..nb_levels) {
+        for (int i in nb_levels) {
             def grid_lod = "grid_lod_$i"
             h2GIS.execute("""
             create index on $grid_scale(ID_ROW_LOD_${i}, ID_COL_LOD_${i});
@@ -92,6 +91,28 @@ class GridIndicatorsTests {
             """.toString())
             h2GIS.dropTable(grid_lod)
         }
+    }
+
+    @Test
+    void multiscaleLCZGridAdjacentCellsTest() {
+        h2GIS.execute("""
+    DROP TABLE IF EXISTS grid;
+    CREATE TABLE grid (id_grid INT, id_row INT, id_col INT, lcz_primary INT);
+    INSERT INTO grid VALUES (0, 1, 1, 1), (1, 1, 2, 2), (2, 1, 3, 5),
+                            (3, 2, 1, 6), (4, 2, 2, 3), (5, 2, 3, 8),
+                            (6, 3, 1, 9), (7, 3, 2, 105), (8, 3, 3, null);
+    """)
+        String grid_scale = Geoindicators.GridIndicators.multiscaleLCZGrid(h2GIS, "grid", "id_grid", [1], false)
+        def columns = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"].collect { "LCZ_PRIMARY_" + it }
+        //The central cell. There is no LCZ in the north-east cell
+        def values = h2GIS.firstRow("SELECT ${columns.join(",")} FROM $grid_scale WHERE id_grid = 4".toString())
+        assertEquals([105, null, 8, 5, 2, 1, 6, 9], columns.collect { values[it] })
+        //The lower left cell
+        values = h2GIS.firstRow("SELECT ${columns.join(",")} FROM $grid_scale WHERE id_grid = 0".toString())
+        assertEquals([6, 3, 2, null, null, null, null, null], columns.collect { values[it] })
+        //The columns of the input grid are not duplicated
+        assertTrue(h2GIS.getColumnNames(grid_scale).intersect(["ID_ROW", "ID_COL", "LCZ_PRIMARY", "LCZ_URBAN"]).isEmpty())
+        h2GIS.dropTable("grid", grid_scale)
     }
 
     @Test
@@ -121,43 +142,6 @@ class GridIndicatorsTests {
         """.toString())
         String grid_distances = Geoindicators.GridIndicators.gridDistances(h2GIS, "polygons", "grid", "id")
         assertEquals(12, h2GIS.firstRow("select count(*) as count from $grid_distances where distance =0.5".toString()).count)
-    }
-
-    @Test
-    void gridCountCellsWarmTest1() {
-        h2GIS.execute("""
-        --Grid with random values between 1 and 5 (Urban LCZ)
-        DROP TABLE IF EXISTS grid;
-        CREATE TABLE grid AS SELECT  * EXCEPT(ID), id as id_grid, CEIL(RANDOM() * 10) AS lcz_primary FROM 
-        ST_MakeGrid('POLYGON((0 0, 9 0, 9 9, 0 0))'::GEOMETRY, 1, 1);
-        
-        --Add some vegetation cells
-        UPDATE grid SET lcz_primary= 102 WHERE id_row = 2 AND id_col = 2;
-        UPDATE grid SET lcz_primary= 102 WHERE id_row>3 and id_row<6 AND id_col>3 and id_col<6;
-        """)
-        h2GIS.save("grid", "/tmp/grid.fgb", true)
-        String grid_stats = Geoindicators.GridIndicators.gridCountCellsWarm(h2GIS, "grid", [1])
-
-        def expectedValues = [72: [count_cells_1: 3, count_warm_1: 3],
-                              40: [count_cells_1: 8, count_warm_1: 5],
-                              1: [count_cells_1: 5, count_warm_1: 4]]
-
-        expectedValues.each { it ->
-            def values = it.value
-            def valuesRes = h2GIS.rows("SELECT count_cells_1, count_warm_1 from $grid_stats where id_grid = ${it.key}")
-            assertEquals(values.count_cells_1, valuesRes.count_cells_1[0])
-            assertEquals(values.count_warm_1, valuesRes.count_warm_1[0])
-        }
-    }
-
-    @Test
-    void gridCountCellsWarmTest2() {
-        assertThrows(Exception.class, () -> Geoindicators.GridIndicators.gridCountCellsWarm(h2GIS, "grid", [-1, 2, 3, 4]))
-    }
-
-    @Test
-    void gridCountCellsWarmTest3() {
-        assertThrows(Exception.class, () -> Geoindicators.GridIndicators.gridCountCellsWarm(h2GIS, "grid", [5, 2, 3, 50]))
     }
 
     @Test

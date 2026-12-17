@@ -13,3 +13,9 @@ div.toctree-wrapper {
   box-shadow: 4px 0 8px -2px rgba(0, 0, 0, 0.2);
   z-index: 1000;
 }
+
+/* Wrap the text in the tables */
+.wy-table-responsive table td,
+.wy-table-responsive table th {
+  white-space: normal;
+}

@@ -118,20 +118,26 @@ String gridPopulation(JdbcDataSource datasource, String gridTable, String popula
  * @param datasource connection to the database
  * @param grid_indicators a grid that contains for each cell the LCZ_PRIMARY
  * @param id_grid grid cell column identifier
- * @param nb_levels number of aggregate levels. Default is 1
+ * @param lod_levels list of the levels to compute, between 1 and 9. Default is [1].
+ * A cell of the level n aggregates 3^n x 3^n cells of the input grid. Each level is computed from the input grid,
+ * so a level can be requested without the previous ones
+ * @param keep_base_level true to keep the columns of the input grid and to add the LCZ_PRIMARY of the 8 adjacent cells
+ * and the LCZ_URBAN count at the input grid level. False to return only the grid identifier and the aggregated levels
  *
- * @return a the initial grid with all aggregated values by levels and the indexes (row, col) for each levels
+ * @return the initial grid with all aggregated values by levels and the indexes (row, col) for each levels
  * @author Erwan Bocher (CNRS)
  */
-String multiscaleLCZGrid(JdbcDataSource datasource, String grid_indicators, String id_grid, int nb_levels = 1) throws Exception {
+String multiscaleLCZGrid(JdbcDataSource datasource, String grid_indicators, String id_grid, List lod_levels = [1],
+                         boolean keep_base_level = true) throws Exception {
     def tablesToDrop = []
     try {
         if (!grid_indicators) {
             throw new IllegalArgumentException("No grid_indicators table to aggregate the LCZ values")
         }
-        if (nb_levels <= 0 || nb_levels >= 10) {
-            throw new IllegalArgumentException("The number of levels to aggregate the LCZ values must be between 1 and 10")
+        if (!lod_levels || lod_levels.any { it < 1 || it > 9 }) {
+            throw new IllegalArgumentException("The levels to aggregate the LCZ values must be between 1 and 9")
         }
+        def levels = lod_levels.toSet().sort()
         def gridColumns = datasource.getColumnNames(grid_indicators)
 
         if (gridColumns.intersect(["LCZ_PRIMARY", "ID_ROW", "ID_COLUMN", id_grid]).size() == 0) {
@@ -143,49 +149,57 @@ String multiscaleLCZGrid(JdbcDataSource datasource, String grid_indicators, Stri
         def grid_scaling_indices = postfix("grid_scaling_indices")
         def grid_levels_query = []
         int grid_offset = 3
-        int offsetCol = 1
-        for (int i in 1..nb_levels) {
+        for (int i in levels) {
             int level = Math.pow(grid_offset, i)
             grid_levels_query << " (CAST (ABS(ID_ROW-1)/${level}  AS INT)+1) AS ID_ROW_LOD_$i," +
-                    "(CAST (ABS(ID_COL-1)/${level} AS INT)+$offsetCol-1) AS ID_COL_LOD_$i"
-            offsetCol++
+                    "(CAST (ABS(ID_COL-1)/${level} AS INT)+$i-1) AS ID_COL_LOD_$i"
         }
 
-        //Compute the indices for each levels and find the 8 adjacent cells
-        datasource.execute("""DROP TABLE IF EXISTS $grid_scaling_indices;
-    CREATE TABLE $grid_scaling_indices as SELECT * ${!grid_levels_query.isEmpty()?","+grid_levels_query.join(","):""},
-    (SELECT LCZ_PRIMARY FROM $grid_indicators WHERE ID_ROW = a.ID_ROW+1 AND ID_COL=a.ID_COL) AS LCZ_PRIMARY_N,
-    (SELECT LCZ_PRIMARY FROM $grid_indicators WHERE ID_ROW = a.ID_ROW+1 AND ID_COL=a.ID_COL+1) AS LCZ_PRIMARY_NE,
-    (SELECT LCZ_PRIMARY FROM $grid_indicators WHERE ID_ROW = a.ID_ROW AND ID_COL=a.ID_COL+1) AS LCZ_PRIMARY_E,
-    (SELECT LCZ_PRIMARY FROM $grid_indicators WHERE ID_ROW = a.ID_ROW-1 AND ID_COL=a.ID_COL+1) AS LCZ_PRIMARY_SE,
-    (SELECT LCZ_PRIMARY FROM $grid_indicators WHERE ID_ROW = a.ID_ROW-1 AND ID_COL=a.ID_COL) AS LCZ_PRIMARY_S,
-    (SELECT LCZ_PRIMARY FROM $grid_indicators WHERE ID_ROW = a.ID_ROW-1 AND ID_COL=a.ID_COL-1) AS LCZ_PRIMARY_SW,
-    (SELECT LCZ_PRIMARY FROM $grid_indicators WHERE ID_ROW = a.ID_ROW AND ID_COL=a.ID_COL-1) AS LCZ_PRIMARY_W,
-    (SELECT LCZ_PRIMARY FROM $grid_indicators WHERE ID_ROW = a.ID_ROW+1 AND ID_COL=a.ID_COL-1) AS LCZ_PRIMARY_NW
-    FROM 
-    $grid_indicators as a;  """.toString())
-        //Add LCZ_WARM count at this first level
-        def lcz_warm_first_level = postfix("lcz_warm_first_level")
-        datasource.execute("""DROP TABLE IF EXISTS $lcz_warm_first_level;
-    CREATE TABLE $lcz_warm_first_level as SELECT *,
-    (CASE WHEN LCZ_PRIMARY_N in (1,2,3,4,5,6,7,8,9,10,105) THEN 1 ELSE 0 END +
-    CASE WHEN  LCZ_PRIMARY_NE in (1,2,3,4,5,6,7,8,9,10,105) THEN 1 ELSE 0 END +
-    CASE WHEN  LCZ_PRIMARY_E in (1,2,3,4,5,6,7,8,9,10,105) THEN 1 ELSE 0 END +
-    CASE WHEN  LCZ_PRIMARY_SE in (1,2,3,4,5,6,7,8,9,10,105) THEN 1 ELSE 0 END +
-    CASE WHEN  LCZ_PRIMARY_S in (1,2,3,4,5,6,7,8,9,10,105) THEN 1 ELSE 0 END +
-    CASE WHEN  LCZ_PRIMARY_SW in (1,2,3,4,5,6,7,8,9,10,105) THEN 1 ELSE 0 END +
-    CASE WHEN  LCZ_PRIMARY_W in (1,2,3,4,5,6,7,8,9,10,105) THEN 1 ELSE 0 END +
-    CASE WHEN  LCZ_PRIMARY_NW in (1,2,3,4,5,6,7,8,9,10,105) THEN 1 ELSE 0 END+
-    CASE WHEN  LCZ_PRIMARY in (1,2,3,4,5,6,7,8,9,10,105) THEN 1 ELSE 0 END)  AS LCZ_WARM 
-    FROM $grid_scaling_indices """.toString())
+        //Query to find the LCZ_PRIMARY of the 8 adjacent cells
+        def adjacent_cells_query = ["N" : [1, 0], "NE": [1, 1], "E": [0, 1], "SE": [-1, 1],
+                                    "S" : [-1, 0], "SW": [-1, -1], "W": [0, -1], "NW": [1, -1]].collect { direction, offset ->
+            """(SELECT LCZ_PRIMARY FROM $grid_indicators WHERE ID_ROW = a.ID_ROW + (${offset[0]})
+    AND ID_COL = a.ID_COL + (${offset[1]})) AS LCZ_PRIMARY_$direction"""
+        }
 
-
-        def tableLevelToJoin = lcz_warm_first_level
         tablesToDrop << grid_scaling_indices
-        tablesToDrop << lcz_warm_first_level
+        def tableLevelToJoin
+        if (!keep_base_level) {
+            //Compute only the indices for each levels
+            //Compute only the indices for each levels and the 8 adjacent cells
+            datasource.execute("""DROP TABLE IF EXISTS $grid_scaling_indices;
+            CREATE TABLE $grid_scaling_indices as SELECT $id_grid, LCZ_PRIMARY, ${grid_levels_query.join(",")},
+            ${adjacent_cells_query.join(",")}
+            FROM $grid_indicators as a;""".toString())
+            tableLevelToJoin = grid_scaling_indices
+        } else {
+            //Compute the indices for each levels and find the 8 adjacent cells
+            datasource.execute("""DROP TABLE IF EXISTS $grid_scaling_indices;
+        CREATE TABLE $grid_scaling_indices as SELECT *, ${grid_levels_query.join(",")},
+        ${adjacent_cells_query.join(",")}
+        FROM 
+        $grid_indicators as a;  """.toString())
+            //Add LCZ_URBAN count at this first level
+            def LCZ_URBAN_first_level = postfix("LCZ_URBAN_first_level")
+            datasource.execute("""DROP TABLE IF EXISTS $LCZ_URBAN_first_level;
+        CREATE TABLE $LCZ_URBAN_first_level as SELECT *,
+        (CASE WHEN LCZ_PRIMARY_N in (1,2,3,4,5,6,7,8,9,10,105) THEN 1 ELSE 0 END +
+        CASE WHEN  LCZ_PRIMARY_NE in (1,2,3,4,5,6,7,8,9,10,105) THEN 1 ELSE 0 END +
+        CASE WHEN  LCZ_PRIMARY_E in (1,2,3,4,5,6,7,8,9,10,105) THEN 1 ELSE 0 END +
+        CASE WHEN  LCZ_PRIMARY_SE in (1,2,3,4,5,6,7,8,9,10,105) THEN 1 ELSE 0 END +
+        CASE WHEN  LCZ_PRIMARY_S in (1,2,3,4,5,6,7,8,9,10,105) THEN 1 ELSE 0 END +
+        CASE WHEN  LCZ_PRIMARY_SW in (1,2,3,4,5,6,7,8,9,10,105) THEN 1 ELSE 0 END +
+        CASE WHEN  LCZ_PRIMARY_W in (1,2,3,4,5,6,7,8,9,10,105) THEN 1 ELSE 0 END +
+        CASE WHEN  LCZ_PRIMARY_NW in (1,2,3,4,5,6,7,8,9,10,105) THEN 1 ELSE 0 END+
+        CASE WHEN  LCZ_PRIMARY in (1,2,3,4,5,6,7,8,9,10,105) THEN 1 ELSE 0 END)  AS LCZ_URBAN 
+        FROM $grid_scaling_indices """.toString())
+
+            tableLevelToJoin = LCZ_URBAN_first_level
+            tablesToDrop << LCZ_URBAN_first_level
+        }
 
         //Process all level of details
-        for (int i in 1..nb_levels) {
+        for (int i in levels) {
             //Index the level row and col
             datasource.execute("""
         CREATE INDEX IF NOT EXISTS ${grid_scaling_indices}_idx ON $grid_scaling_indices(id_row_lod_${i},id_col_lod_${i})""".toString())
@@ -219,12 +233,12 @@ String multiscaleLCZGrid(JdbcDataSource datasource, String grid_indicators, Stri
         DROP TABLE IF EXISTS  $lcz_count_lod_mode;    
         CREATE TABLE $lcz_count_lod_mode as
         select distinct on (ID_ROW_LOD_${i}, ID_COL_LOD_${i}) *,
-        (select sum(count) from  $lcz_count_lod where   
+        CAST((select sum(count) from  $lcz_count_lod where   
         LCZ_PRIMARY in (1,2,3,4,5,6,7,8,9,10,105) 
-        and ID_ROW_LOD_${i} = a.ID_ROW_LOD_${i} and ID_COL_LOD_${i}= a.ID_COL_LOD_${i}) AS  LCZ_WARM_LOD_${i},
-        (select sum(count) from  $lcz_count_lod where  
+        and ID_ROW_LOD_${i} = a.ID_ROW_LOD_${i} and ID_COL_LOD_${i}= a.ID_COL_LOD_${i}) AS INT) AS LCZ_URBAN_LOD_${i},
+        CAST((select sum(count) from  $lcz_count_lod where  
         LCZ_PRIMARY in (101,102,103,104,106,107) 
-        and ID_ROW_LOD_${i} = a.ID_ROW_LOD_${i} and ID_COL_LOD_${i}= a.ID_COL_LOD_${i}) AS  LCZ_COOL_LOD_${i}
+        and ID_ROW_LOD_${i} = a.ID_ROW_LOD_${i} and ID_COL_LOD_${i}= a.ID_COL_LOD_${i}) AS INT) AS LCZ_NATURAL_LOD_${i}
         from $lcz_count_lod as a
         order by count desc, ID_ROW_LOD_${i}, ID_COL_LOD_${i}, weight_lcz;""".toString())
 
@@ -244,32 +258,35 @@ String multiscaleLCZGrid(JdbcDataSource datasource, String grid_indicators, Stri
         (SELECT LCZ_PRIMARY FROM $lcz_count_lod_mode WHERE ID_ROW_LOD_${i} = a.ID_ROW_LOD_${i} AND ID_COL_LOD_${i}=a.ID_COL_LOD_${i}-1) AS LCZ_PRIMARY_W_LOD_${i},
         (SELECT LCZ_PRIMARY FROM $lcz_count_lod_mode WHERE ID_ROW_LOD_${i} = a.ID_ROW_LOD_${i}+1 AND ID_COL_LOD_${i}=a.ID_COL_LOD_${i}-1) AS LCZ_PRIMARY_NW_LOD_${i},
      
-        (SELECT LCZ_WARM_LOD_${i} FROM $lcz_count_lod_mode WHERE ID_ROW_LOD_${i} = a.ID_ROW_LOD_${i}+1 AND ID_COL_LOD_${i}=a.ID_COL_LOD_${i}) AS LCZ_WARM_N_LOD_${i},
-        (SELECT LCZ_WARM_LOD_${i} FROM $lcz_count_lod_mode WHERE ID_ROW_LOD_${i} = a.ID_ROW_LOD_${i}+1 AND ID_COL_LOD_${i}=a.ID_COL_LOD_${i}+1) AS LCZ_WARM_NE_LOD_${i},
-        (SELECT LCZ_WARM_LOD_${i} FROM $lcz_count_lod_mode WHERE ID_ROW_LOD_${i} = a.ID_ROW_LOD_${i} AND ID_COL_LOD_${i}=a.ID_COL_LOD_${i}+1) AS LCZ_WARM_E_LOD_${i},
-        (SELECT LCZ_WARM_LOD_${i} FROM $lcz_count_lod_mode WHERE ID_ROW_LOD_${i} = a.ID_ROW_LOD_${i}-1 AND ID_COL_LOD_${i}=a.ID_COL_LOD_${i}+1) AS LCZ_WARM_SE_LOD_${i},
-        (SELECT LCZ_WARM_LOD_${i} FROM $lcz_count_lod_mode WHERE ID_ROW_LOD_${i} = a.ID_ROW_LOD_${i}-1 AND ID_COL_LOD_${i}=a.ID_COL_LOD_${i}) AS LCZ_WARM_S_LOD_${i},
-        (SELECT LCZ_WARM_LOD_${i} FROM $lcz_count_lod_mode WHERE ID_ROW_LOD_${i} = a.ID_ROW_LOD_${i}-1 AND ID_COL_LOD_${i}=a.ID_COL_LOD_${i}-1) AS LCZ_WARM_SW_LOD_${i},
-        (SELECT LCZ_WARM_LOD_${i} FROM $lcz_count_lod_mode WHERE ID_ROW_LOD_${i} = a.ID_ROW_LOD_${i} AND ID_COL_LOD_${i}=a.ID_COL_LOD_${i}-1) AS LCZ_WARM_W_LOD_${i},
-        (SELECT LCZ_WARM_LOD_${i} FROM $lcz_count_lod_mode WHERE ID_ROW_LOD_${i} = a.ID_ROW_LOD_${i}+1 AND ID_COL_LOD_${i}=a.ID_COL_LOD_${i}-1) AS LCZ_WARM_NW_LOD_${i}
+        (SELECT LCZ_URBAN_LOD_${i} FROM $lcz_count_lod_mode WHERE ID_ROW_LOD_${i} = a.ID_ROW_LOD_${i}+1 AND ID_COL_LOD_${i}=a.ID_COL_LOD_${i}) AS LCZ_URBAN_N_LOD_${i},
+        (SELECT LCZ_URBAN_LOD_${i} FROM $lcz_count_lod_mode WHERE ID_ROW_LOD_${i} = a.ID_ROW_LOD_${i}+1 AND ID_COL_LOD_${i}=a.ID_COL_LOD_${i}+1) AS LCZ_URBAN_NE_LOD_${i},
+        (SELECT LCZ_URBAN_LOD_${i} FROM $lcz_count_lod_mode WHERE ID_ROW_LOD_${i} = a.ID_ROW_LOD_${i} AND ID_COL_LOD_${i}=a.ID_COL_LOD_${i}+1) AS LCZ_URBAN_E_LOD_${i},
+        (SELECT LCZ_URBAN_LOD_${i} FROM $lcz_count_lod_mode WHERE ID_ROW_LOD_${i} = a.ID_ROW_LOD_${i}-1 AND ID_COL_LOD_${i}=a.ID_COL_LOD_${i}+1) AS LCZ_URBAN_SE_LOD_${i},
+        (SELECT LCZ_URBAN_LOD_${i} FROM $lcz_count_lod_mode WHERE ID_ROW_LOD_${i} = a.ID_ROW_LOD_${i}-1 AND ID_COL_LOD_${i}=a.ID_COL_LOD_${i}) AS LCZ_URBAN_S_LOD_${i},
+        (SELECT LCZ_URBAN_LOD_${i} FROM $lcz_count_lod_mode WHERE ID_ROW_LOD_${i} = a.ID_ROW_LOD_${i}-1 AND ID_COL_LOD_${i}=a.ID_COL_LOD_${i}-1) AS LCZ_URBAN_SW_LOD_${i},
+        (SELECT LCZ_URBAN_LOD_${i} FROM $lcz_count_lod_mode WHERE ID_ROW_LOD_${i} = a.ID_ROW_LOD_${i} AND ID_COL_LOD_${i}=a.ID_COL_LOD_${i}-1) AS LCZ_URBAN_W_LOD_${i},
+        (SELECT LCZ_URBAN_LOD_${i} FROM $lcz_count_lod_mode WHERE ID_ROW_LOD_${i} = a.ID_ROW_LOD_${i}+1 AND ID_COL_LOD_${i}=a.ID_COL_LOD_${i}-1) AS LCZ_URBAN_NW_LOD_${i}
      
          FROM  $lcz_count_lod_mode as a;  """.toString())
 
-            tableLevelToJoin << grid_lod_level_final
-
             //Join the final grid level with the original grid
+            //All the cells are kept, even if there is no LCZ for the current level
             def grid_level_join = postfix("grid_level_join")
             datasource.execute("""
         CREATE INDEX IF NOT EXISTS ${tableLevelToJoin}_idx ON $tableLevelToJoin (ID_ROW_LOD_${i}, ID_COL_LOD_${i});
         create index on $grid_lod_level_final(ID_ROW_LOD_${i}, ID_COL_LOD_${i});
         DROP TABLE IF EXISTS $grid_level_join;
         CREATE TABLE $grid_level_join as 
-        select a.* EXCEPT(ID_ROW_LOD_${i}, ID_COL_LOD_${i}),  
-        b.* from $tableLevelToJoin as a,  $grid_lod_level_final as b 
-        where a.ID_ROW_LOD_${i} = b.ID_ROW_LOD_${i} and a.ID_COL_LOD_${i}= b.ID_COL_LOD_${i}
-        group by a.ID_ROW_LOD_${i}, a.ID_COL_LOD_${i} , a.id_grid;
+        select a.*, b.* EXCEPT(ID_ROW_LOD_${i}, ID_COL_LOD_${i}) 
+        from $tableLevelToJoin as a left join $grid_lod_level_final as b 
+        on a.ID_ROW_LOD_${i} = b.ID_ROW_LOD_${i} and a.ID_COL_LOD_${i}= b.ID_COL_LOD_${i};
         """.toString())
+            //The joined table of the previous level is not needed anymore
+            tablesToDrop << tableLevelToJoin
             tableLevelToJoin = grid_level_join
+        }
+        if (!keep_base_level) {
+            datasource.execute("ALTER TABLE $tableLevelToJoin DROP COLUMN LCZ_PRIMARY".toString())
         }
         return tableLevelToJoin
     } catch (SQLException e) {
@@ -439,63 +456,5 @@ String formatGrid4Target(JdbcDataSource datasource, String gridTable, float reso
         datasource.execute("""CREATE TABLE $grid_target (FID INT, ID_COL INT, ID_ROW INT, THE_GEOM GEOMETRY,
         "roof" VARCHAR, "road" VARCHAR, "watr" VARCHAR, "conc" VARCHAR,
         "Veg" VARCHAR, "dry" VARCHAR, "irr" VARCHAR , "H" VARCHAR, "W" VARCHAR)""")
-    }
-}
-
-/**
- *  Compute the number of warm LCZ on a sliding window
- *  The sliding window is defined by a step size from the center of the cells.
- *  The step size is an integer value defines the width and height (in terms of cells) of the window
- *  we are going to extract from an input grid
- *  @param datasource connection to the database
- *  @param grid_indicators input grid
- *  @param  window_size array of window steps. User can specify multiple window steps.
- *  @author Erwan Bocher (CNRS)
- */
-String gridCountCellsWarm(JdbcDataSource datasource, String grid_indicators, List window_size) throws Exception {
-
-    if (!grid_indicators) {
-        throw new IllegalArgumentException("No grid_indicators table to compute the statistics")
-    }
-
-    if(!window_size){
-        throw new IllegalArgumentException("Please provide at least one window size")
-    }
-
-
-    if(window_size.min()<1){
-        throw new IllegalArgumentException("The window sizes must be greater or equal than 1 cell")
-    }
-
-    if(window_size.max()>=10){
-        throw new IllegalArgumentException("The window sizes must be less or equal than 100 cells")
-    }
-    try {
-        datasource.createIndex(grid_indicators, "id_grid")
-        datasource.createIndex(grid_indicators, "id_row")
-        datasource.createIndex(grid_indicators, "id_col")
-
-        def queries =[:]
-        window_size.toSet().sort().each {size->
-          def table_size= postfix("warm_$size")
-         queries.put(table_size, """DROP TABLE IF EXISTS ${table_size}; CREATE TABLE ${table_size} as select a.id_grid, COUNT(b.id_grid) as count_cells_${size},
-        sum(CASE WHEN  b.LCZ_PRIMARY in (1,2,3,4,5,6,7,8,9,10,105)  THEN 1 ELSE 0 END) as count_warm_${size}
-        from ${grid_indicators}  a, ${grid_indicators} b
-        where
-        a.id_grid != b.id_grid and (b.id_row between a.id_row-${size} and a.id_row+${size})
-        and (b.id_col between a.id_col-${size} and a.id_col+${size})
-        group by a.id_grid;""")
-        }
-        datasource.execute(queries.values().join("\n"))
-        def grid_final = postfix("grid_indicators")
-        def tableToJoin =[:]
-        queries.keySet().each {it->
-            tableToJoin.put(it,"id_grid")
-        }
-        Geoindicators.DataUtils.joinTables(datasource, tableToJoin, grid_final)
-        datasource.dropTable(tableToJoin.keySet().toList())
-        return grid_final
-    }catch (SQLException e) {
-        throw new SQLException("Cannot count the number of warm LCZ on a sliding window", e)
     }
 }

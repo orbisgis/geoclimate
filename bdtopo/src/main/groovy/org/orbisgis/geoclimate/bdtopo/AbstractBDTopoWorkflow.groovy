@@ -588,19 +588,28 @@ abstract class AbstractBDTopoWorkflow extends BDTopoUtils {
                                                    "ASPECT_RATIO", "SVF", "HEIGHT_OF_ROUGHNESS_ELEMENTS",
                                                    "TERRAIN_ROUGHNESS", "PROJECTED_FACADE_DENSITY_DIR", "URBAN_SPRAWL_AREAS",
                                                    "URBAN_SPRAWL_DISTANCES", "URBAN_SPRAWL_COOL_DISTANCES", "STREET_WIDTH",
-                                                   "BUILDING_DIRECTION", "BUILDING_NUMBER"]
+                                                   "BUILDING_DIRECTION", "BUILDING_NUMBER"] + (1..9).collect { "LCZ_LOD_" + it }
                     list_indicators = list_indicators.collect { it.toString().trim().toUpperCase() }.unique()
                     def allowedOutputIndicators = list_indicators.findAll{
-                        it.startsWith("COUNT_WARM_") || allowed_grid_indicators.contains(it)
+                        allowed_grid_indicators.contains(it)
                     }
+                    def lcz_lod_levels = Geoindicators.WorkflowGeoIndicators.getLCZLodLevels(list_indicators)
+
                     if (allowedOutputIndicators) {
+                        def unknown_indicators = list_indicators - allowedOutputIndicators
+                        if (unknown_indicators) {
+                            warn "Unknown grid indicators, they are ignored : ${unknown_indicators.join(', ')}"
+                        }
                         //Update the RSU indicators list according the grid indicators
                         list_indicators.each { val ->
                             if (val.trim().toUpperCase() in ["LCZ_FRACTION", "LCZ_PRIMARY"]) {
-                                rsu_indicators.indicatorUse << "LCZ"
+                                rsu_indicators_default.indicatorUse << "LCZ"
                             } else if (val.trim().toUpperCase() in ["UTRF_AREA_FRACTION", "UTRF_FLOOR_AREA_FRACTION"]) {
-                                rsu_indicators.indicatorUse << "UTRF"
+                                rsu_indicators_default.indicatorUse << "UTRF"
                             }
+                        }
+                        if (lcz_lod_levels  || list_indicators.any { it.startsWith("URBAN_SPRAWL_") }) {
+                            rsu_indicators_default.indicatorUse << "LCZ"
                         }
                         //Update the GRID indicators list if TARGET output is specified
                         if(target_grid_indicators){
@@ -653,14 +662,6 @@ abstract class AbstractBDTopoWorkflow extends BDTopoUtils {
                             grid_indicators_tmp.domain = domainP.toLowerCase() //Grid is computed to the zone
                         }
 
-                        def lcz_lod = grid_indicators.lcz_lod
-                        if (lcz_lod && lcz_lod in Integer) {
-                            if (lcz_lod < 0 || lcz_lod > 10) {
-                                error "The number of level of details to aggregate the LCZ must be between 0 and 10"
-                                return
-                            }
-                            grid_indicators_tmp.put("lcz_lod", lcz_lod)
-                        }
                         defaultParameters.put("grid_indicators", grid_indicators_tmp)
                     } else {
                         throw new Exception("Please set a valid list of indicator names in ${allowed_grid_indicators}".toString())
@@ -924,9 +925,9 @@ abstract class AbstractBDTopoWorkflow extends BDTopoUtils {
             double angle = grid_indicators_params.angle ?: 0
             def grid_zone
             if (grid_indicators_params.domain == "zone_extended") { //Must the forced due to the zone parameter
-                grid_zone = h2gis_datasource.getExtent(results.zone_extended)
+                grid_zone = Geoindicators.WorkflowGeoIndicators.getConvexHull(h2gis_datasource, results.zone_extended)
             } else if (grid_indicators_params.domain == null && processing_parameters.domain == "zone_extended") {
-                grid_zone = h2gis_datasource.getExtent(results.zone_extended)
+                grid_zone = Geoindicators.WorkflowGeoIndicators.getConvexHull(h2gis_datasource, results.zone_extended)
             } else {
                 //Use the convexhull, otherwise a rotated grid is larger than necessary
                 grid_zone = Geoindicators.WorkflowGeoIndicators.getConvexHull(h2gis_datasource, results.zone)

@@ -1685,7 +1685,6 @@ def computeZoneStats(JdbcDataSource datasource, String zone, String building_ind
  * @param priorities priorities between the different types of lands
  * @param buildHeightListLayersBottom bottom heights of the vertical layers used for the building height
  * distribution and the frontal area index distribution (default getBuildHeightListLayersBottom())
- * @param lcz_lod level to aggregate the LCZ on the grid. Set by default to -1
  * @param buildingTable name
  * @param roadTable name
  * @param railTable name
@@ -1728,13 +1727,12 @@ String rasterizeIndicators(JdbcDataSource datasource,
     def indicatorTablesToJoin = [:]
     indicatorTablesToJoin.put(grid, grid_column_identifier)
 
-    //We check if the COUNT_WARM indicators must be computed.
-    //If yes we collect all window sizes
-    def window_sizes=[]
-    list_indicators_upper.each{
-        if(it.startsWith("COUNT_WARM_")){
-            window_sizes<< Integer.valueOf(it.substring(11, it.length()))
-        }
+    //Find the LCZ_LOD level + other necessary computation
+    def lcz_lod_levels = getLCZLodLevels(list_indicators_upper)
+    //The LCZ_LOD and URBAN_SPRAWL indicators are computed from LCZ_PRIMARY
+    if ((lcz_lod_levels || list_indicators_upper.any { it.startsWith("URBAN_SPRAWL_") })
+            && !list_indicators_upper.contains("LCZ_PRIMARY")) {
+        list_indicators_upper << "LCZ_PRIMARY"
     }
 
     // Needed for intermediate calculations...
@@ -1745,8 +1743,7 @@ String rasterizeIndicators(JdbcDataSource datasource,
     /*
     * Make aggregation process with previous grid and current rsu lcz
     */
-    if ((list_indicators_upper.intersect(["LCZ_FRACTION", "LCZ_PRIMARY", "URBAN_SPRAWL_AREAS", "URBAN_SPRAWL_DISTANCES", "URBAN_SPRAWL_COOL_DISTANCES"])|| window_sizes) && rsu_lcz)  {
-        def indicatorName = "LCZ_PRIMARY"
+    if ((list_indicators_upper.intersect(["LCZ_FRACTION", "LCZ_PRIMARY", "URBAN_SPRAWL_AREAS", "URBAN_SPRAWL_DISTANCES", "URBAN_SPRAWL_COOL_DISTANCES"])) && rsu_lcz)  {        def indicatorName = "LCZ_PRIMARY"
         String lczUpperScaleAreaStatistics = Geoindicators.GenericIndicators.upperScaleAreaStatistics(
                 datasource, grid, grid_column_identifier,
                 rsu_lcz, indicatorName, indicatorName,
@@ -1792,16 +1789,17 @@ String rasterizeIndicators(JdbcDataSource datasource,
                                 DROP TABLE IF EXISTS $resultsDistrib""")
                 tablesToDrop << resultsDistrib
                 indicatorTablesToJoin.put(distribLczTableInt, grid_column_identifier)
-                //We compute COUNT_WARM indicators
-                if(window_sizes){
+                //We compute the LCZ_LOD indicators
+                if(lcz_lod_levels){
                     String grid_lcz_primary_indexes =  postfix("grid_lcz_indexes")
                     datasource.createIndex(distribLczTableInt, grid_column_identifier)
                     datasource.execute("""DROP TABLE IF EXISTS ${grid_lcz_primary_indexes};
                     CREATE TABLE $grid_lcz_primary_indexes as 
                     select a.$grid_column_identifier, a.id_row, a.id_col, b.LCZ_PRIMARY FROM
                     $grid as a left join $distribLczTableInt as b on a.$grid_column_identifier=b.$grid_column_identifier;""")
-                    String grid_count_warm = Geoindicators.GridIndicators.gridCountCellsWarm(datasource, grid_lcz_primary_indexes, window_sizes)
-                    indicatorTablesToJoin.put(grid_count_warm, grid_column_identifier)
+                    String grid_lcz_lod = Geoindicators.GridIndicators.multiscaleLCZGrid(datasource, grid_lcz_primary_indexes,
+                            grid_column_identifier, lcz_lod_levels, false)
+                    indicatorTablesToJoin.put(grid_lcz_lod, grid_column_identifier)
                     tablesToDrop<<grid_lcz_primary_indexes
                 }
             }
@@ -2524,4 +2522,20 @@ Geometry getConvexHull(JdbcDataSource datasource, String zoneTable) throws Excep
         return null
     }
     return zone
+}
+
+/**
+ * Return a list of lod level allowed
+ * @param list_indicators
+ * @return list of lod levels
+ */
+static List getLCZLodLevels(List list_indicators) throws Exception {
+    return list_indicators.collect { it.toString().trim().toUpperCase() }
+            .findAll { it.startsWith("LCZ_LOD") }
+            .collect {
+                if (!(it ==~ /LCZ_LOD_[1-9]/)) {
+                    throw new IllegalArgumentException("Invalid grid indicator ${it}. Please use LCZ_LOD_n with n between 1 and 9".toString())
+                }
+                return it.substring(8) as Integer
+            }.unique().sort()
 }
