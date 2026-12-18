@@ -145,6 +145,27 @@ class GridIndicatorsTests {
     }
 
     @Test
+    void gridDistancesToOtherPolygonsTest() {
+        //The cells are selected with the polygons table and the distance is computed to the target table
+        h2GIS.execute("""
+        DROP TABLE IF EXISTS grid, polygons, targets;
+        CREATE TABLE grid AS SELECT  *   FROM 
+        ST_MakeGrid('POLYGON((0 0, 9 0, 9 9, 0 0))'::GEOMETRY, 1, 1);
+        CREATE TABLE polygons AS SELECT  'POLYGON ((1 0, 9 0, 9 1, 1 1, 1 0))'::GEOMETRY AS THE_GEOM ;
+        CREATE TABLE targets AS SELECT  'POLYGON ((0 0, 1 0, 1 1, 0 1, 0 0))'::GEOMETRY AS THE_GEOM ;
+        """.toString())
+        [true, false].each { keep_geometry ->
+            String grid_distances = Geoindicators.GridIndicators.gridDistances(h2GIS, "polygons", "grid", "id", keep_geometry, "targets")
+            def distances = h2GIS.rows("select distance from $grid_distances order by distance".toString()).collect { it.distance }
+            assertEquals([0.5d, 1.5d, 2.5d, 3.5d, 4.5d, 5.5d, 6.5d, 7.5d], distances)
+            h2GIS.dropTable(grid_distances)
+        }
+        h2GIS.execute("DROP TABLE IF EXISTS targets; CREATE TABLE targets (the_geom GEOMETRY)")
+        assertThrows(IllegalArgumentException.class, () ->
+                Geoindicators.GridIndicators.gridDistances(h2GIS, "polygons", "grid", "id", false, "targets"))
+    }
+
+    @Test
     void gridTypeProportionTest1() {
         h2GIS.execute("""
         DROP TABLE IF EXISTS grid;

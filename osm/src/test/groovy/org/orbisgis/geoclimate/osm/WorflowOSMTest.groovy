@@ -774,10 +774,10 @@ class WorflowOSMTest extends WorkflowAbstractTest {
         File dirFile = new File(directory)
         dirFile.delete()
         dirFile.mkdir()
-        def location = "Redon"
+        def location = "Toulouse"
         //location = [41.4, -8.6, 41.6, -8.4]
         //def nominatim = OSMTools.Utilities.getNominatimData("Vannes")
-        def grid_size = 100
+        def grid_size = 250
         //location =[47.214976592711274,-1.6425595375815742,47.25814872718718,-1.5659501122281323]
         //location=[47.215334,-1.558058,47.216646,-1.556185]
         //location = nominatim.bbox
@@ -834,7 +834,7 @@ class WorflowOSMTest extends WorkflowAbstractTest {
                                  "x_size"    : grid_size,
                                  "y_size"    : grid_size,
                                  //"rowCol": false,
-                                 "angle":45,
+                                 //"angle":45,
                                  "output" : "geojson",
                                  "indicators": [
                                          "LAND_TYPE_FRACTION", "BUILDING_HEIGHT", "BUILDING_TYPE_FRACTION",
