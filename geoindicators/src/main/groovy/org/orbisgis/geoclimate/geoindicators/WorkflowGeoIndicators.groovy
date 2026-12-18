@@ -1779,11 +1779,12 @@ String rasterizeIndicators(JdbcDataSource datasource,
                     parenthesis += ")"
                 }
                 def distribLczTableInt = postfix "distribLczTableInt"
-
+                //The uniqueness is 1 when the cell contains only one LCZ type, so there is no secondary type
                 datasource.execute("""  DROP TABLE IF EXISTS $distribLczTableInt;
                                 CREATE TABLE $distribLczTableInt
                                         AS SELECT   $grid_column_identifier, $casewhenQuery1 null$parenthesis AS LCZ_PRIMARY,
-                                                    $casewhenQuery2 null$parenthesis AS LCZ_SECONDARY, 
+                                                    CASE WHEN LCZ_UNIQUENESS_VALUE < 1 THEN $casewhenQuery2 null$parenthesis 
+                                                    ELSE null END AS LCZ_SECONDARY, 
                                                     MIN_DISTANCE, LCZ_UNIQUENESS_VALUE, LCZ_EQUALITY_VALUE 
                                         FROM $resultsDistrib;
                                 DROP TABLE IF EXISTS $resultsDistrib""")
