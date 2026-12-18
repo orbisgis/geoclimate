@@ -725,5 +725,68 @@ class WorkflowGeoIndicatorsTest {
         assertNull(urban_cool_areas)
     }
 
+    @Test
+    void sprawlIndicatorsOutdist() {
+        //Two urban areas in opposite corners, so their bounding box is the grid extent
+        datasource.execute("""
+        DROP TABLE IF EXISTS grid;
+        CREATE TABLE grid AS SELECT  * EXCEPT(ID), id as id_grid, 104 AS LCZ_PRIMARY FROM 
+        ST_MakeGrid('POLYGON((0 0, 2000 0, 2000 2000, 0 2000, 0 0))'::GEOMETRY, 100, 100);
+        UPDATE grid SET LCZ_PRIMARY= 1 WHERE st_xmax(the_geom) <= 500 AND st_ymax(the_geom) <= 500;
+        UPDATE grid SET LCZ_PRIMARY= 1 WHERE st_xmin(the_geom) >= 1500 AND st_ymin(the_geom) >= 1500;
+        """.toString())
+        def results = Geoindicators.WorkflowGeoIndicators.sprawlIndicators(datasource, "grid", "id_grid",
+                ["URBAN_SPRAWL_DISTANCES"], 50)
+        String grid_indicators = results.grid_indicators
+        String urban_sprawl_areas = results.urban_sprawl_areas
+        assertEquals(2, datasource.getRowCount(urban_sprawl_areas))
 
+        //The cell in the upper left corner touches the zone boundary but is far from the urban areas
+        def corner = datasource.firstRow("""SELECT URBAN_SPRAWL_OUTDIST AS d FROM $grid_indicators
+                WHERE st_xmin(the_geom) = 0 AND st_ymax(the_geom) = 2000""".toString())
+        assertEquals(1450, corner.d, 0.01)
+
+        //Each cell outside the urban areas has the distance to the nearest one
+        def check = datasource.firstRow("""SELECT COUNT(*) AS nb,
+                MAX(ABS(a.URBAN_SPRAWL_OUTDIST - st_distance(st_centroid(a.the_geom), b.the_geom))) AS max_error
+                FROM $grid_indicators AS a, (SELECT st_union(st_accum(the_geom)) AS the_geom FROM $urban_sprawl_areas) AS b
+                WHERE a.URBAN_SPRAWL_OUTDIST IS NOT NULL""".toString())
+        assertEquals(350, check.nb)
+        assertEquals(0, check.max_error, 0.01)
+        assertEquals(50, datasource.firstRow("""SELECT COUNT(*) AS nb FROM $grid_indicators
+                WHERE URBAN_SPRAWL_INDIST IS NOT NULL AND URBAN_SPRAWL_OUTDIST IS NULL""".toString()).nb)
+    }
+
+    @Test
+    void sprawlIndicatorsCoolIndist() {
+        //One urban area of 16 x 16 cells that contains a cool area of 4 x 4 cells
+        datasource.execute("""
+        DROP TABLE IF EXISTS grid;
+        CREATE TABLE grid AS SELECT  * EXCEPT(ID), id as id_grid, 104 AS LCZ_PRIMARY FROM
+        ST_MakeGrid('POLYGON((0 0, 2000 0, 2000 2000, 0 2000, 0 0))'::GEOMETRY, 100, 100);
+        UPDATE grid SET LCZ_PRIMARY= 1 WHERE st_xmin(the_geom) >= 200 AND st_xmax(the_geom) <= 1800
+                AND st_ymin(the_geom) >= 200 AND st_ymax(the_geom) <= 1800;
+        UPDATE grid SET LCZ_PRIMARY= 104 WHERE st_xmin(the_geom) >= 400 AND st_xmax(the_geom) <= 800
+                AND st_ymin(the_geom) >= 400 AND st_ymax(the_geom) <= 800;
+        """.toString())
+        def results = Geoindicators.WorkflowGeoIndicators.sprawlIndicators(datasource, "grid", "id_grid",
+                ["URBAN_SPRAWL_COOL_DISTANCES"], 50)
+        String grid_indicators = results.grid_indicators
+        String urban_cool_areas = results.urban_cool_areas
+        assertEquals(1, datasource.getRowCount(results.urban_sprawl_areas))
+        assertEquals(1, datasource.getRowCount(urban_cool_areas))
+
+        //The cell in the upper right corner of the urban area touches its edge but is far from the cool area
+        def corner = datasource.firstRow("""SELECT URBAN_SPRAWL_COOL_INDIST AS d FROM $grid_indicators
+                WHERE st_xmax(the_geom) = 1800 AND st_ymax(the_geom) = 1800""".toString())
+        assertEquals(1343.503, corner.d, 0.01)
+
+        //Each urban cell has the distance to the cool area
+        def check = datasource.firstRow("""SELECT COUNT(*) AS nb,
+                MAX(ABS(a.URBAN_SPRAWL_COOL_INDIST - st_distance(st_centroid(a.the_geom), b.the_geom))) AS max_error
+                FROM $grid_indicators AS a, $urban_cool_areas AS b
+                WHERE a.URBAN_SPRAWL_COOL_INDIST IS NOT NULL""".toString())
+        assertEquals(240, check.nb)
+        assertEquals(0, check.max_error, 0.01)
+    }
 }

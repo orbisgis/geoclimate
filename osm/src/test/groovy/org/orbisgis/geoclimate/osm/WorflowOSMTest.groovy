@@ -837,8 +837,16 @@ class WorflowOSMTest extends WorkflowAbstractTest {
                                  //"angle":45,
                                  "output" : "geojson",
                                  "indicators": [
-                                         "URBAN_SPRAWL_AREAS",
-                                         "URBAN_SPRAWL_DISTANCES", "URBAN_SPRAWL_COOL_DISTANCES"]
+                                         "LAND_TYPE_FRACTION", "BUILDING_HEIGHT", "BUILDING_TYPE_FRACTION",
+                                         "UTRF_AREA_FRACTION", "UTRF_FLOOR_AREA_FRACTION",
+                                         "LCZ_FRACTION", "LCZ_PRIMARY", "FREE_EXTERNAL_FACADE_DENSITY",
+                                         "BUILDING_HEIGHT_WEIGHTED", "BUILDING_SURFACE_DENSITY",
+                                         "BUILDING_HEIGHT_DISTRIBUTION",
+                                         "FRONTAL_AREA_INDEX", "SEA_LAND_FRACTION", "ASPECT_RATIO", "SVF",
+                                         "HEIGHT_OF_ROUGHNESS_ELEMENTS", "TERRAIN_ROUGHNESS",
+                                         "PROJECTED_FACADE_DENSITY_DIR", "URBAN_SPRAWL_AREAS",
+                                         "URBAN_SPRAWL_DISTANCES", "URBAN_SPRAWL_COOL_DISTANCES","STREET_WIDTH",
+                                         "BUILDING_DIRECTION", "BUILDING_NUMBER"]
                          ]/*,
 
 
