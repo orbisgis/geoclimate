@@ -1775,7 +1775,7 @@ String rasterizeIndicators(JdbcDataSource datasource,
 
                 correspondenceMap.each { lczInt ->
                     casewhenQuery1 += "CASEWHEN(LCZ_PRIMARY = 'LCZ_PRIMARY_$lczInt', $lczInt, "
-                    casewhenQuery2 += "CASEWHEN(LCZ_SECONDARY = 'LCZ_SECONDARY_$lczInt', $lczInt, "
+                    casewhenQuery2 += "CASEWHEN(LCZ_SECONDARY = 'LCZ_PRIMARY_$lczInt', $lczInt, "
                     parenthesis += ")"
                 }
                 def distribLczTableInt = postfix "distribLczTableInt"
