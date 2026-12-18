@@ -2473,7 +2473,8 @@ Map sprawlIndicators(JdbcDataSource datasource, String grid_indicators, String i
                 if (inverse_sprawl_areas) {
                     tablesToDrop << inverse_sprawl_areas
                     tablesToJoin.put(inside_sprawl_areas, id_grid)
-                    String outside_sprawl_areas = Geoindicators.GridIndicators.gridDistances(datasource, inverse_sprawl_areas, grid_indicators, id_grid, false)
+                    //The distance is computed to the sprawl areas because the edge of the inverse areas contains the bounding box
+                    String outside_sprawl_areas = Geoindicators.GridIndicators.gridDistances(datasource, inverse_sprawl_areas, grid_indicators, id_grid, false, sprawl_areas)
                     if (outside_sprawl_areas) {
                         datasource.execute("""ALTER TABLE $outside_sprawl_areas RENAME COLUMN DISTANCE TO URBAN_SPRAWL_OUTDIST""".toString())
                         tablesToDrop << outside_sprawl_areas
@@ -2488,7 +2489,8 @@ Map sprawlIndicators(JdbcDataSource datasource, String grid_indicators, String i
                 String inverse_cool_areas = Geoindicators.SpatialUnits.inversePolygonsLayer(datasource, sprawl_areas, cool_areas)
                 if (inverse_cool_areas) {
                     tablesToDrop << inverse_cool_areas
-                    String cool_distances = Geoindicators.GridIndicators.gridDistances(datasource, inverse_cool_areas, grid_indicators, id_grid, false)
+                    //The distance is computed to the cool areas because the edge of the inverse areas contains the edge of the sprawl areas
+                    String cool_distances = Geoindicators.GridIndicators.gridDistances(datasource, inverse_cool_areas, grid_indicators, id_grid, false, cool_areas)
                     if (cool_distances) {
                         tablesToDrop << cool_distances
                         datasource.execute("""ALTER TABLE $cool_distances RENAME COLUMN DISTANCE TO URBAN_SPRAWL_COOL_INDIST""".toString())

@@ -307,7 +307,8 @@ String multiscaleLCZGrid(JdbcDataSource datasource, String grid_indicators, Stri
  * @author Erwan Bocher (CNRS)
  * TODO : convert this method as a function table in H2GIS
  */
-String gridDistances(JdbcDataSource datasource, String input_polygons, String grid, String id_grid, boolean keep_geometry = true) throws Exception {
+String gridDistances(JdbcDataSource datasource, String input_polygons, String grid, String id_grid, boolean keep_geometry = true,
+                     String distance_polygons = null) throws Exception {
     if (!input_polygons) {
         throw new IllegalArgumentException("The input polygons cannot be null or empty")
     }
@@ -320,6 +321,14 @@ String gridDistances(JdbcDataSource datasource, String input_polygons, String gr
     try {
         int epsg = datasource.getSrid(grid)
         def outputTableName = postfix("grid_distances")
+        IndexedFacetDistance polygonsFacetDistance = null
+        if (distance_polygons) {
+            Geometry distance_geom = datasource.firstRow("SELECT ST_ACCUM(the_geom) AS the_geom FROM $distance_polygons".toString())?.the_geom
+            if (!distance_geom || distance_geom.isEmpty()) {
+                throw new IllegalArgumentException("The polygons used to compute the distance cannot be empty")
+            }
+            polygonsFacetDistance = new IndexedFacetDistance(distance_geom)
+        }
 
         if (keep_geometry) {
             datasource.execute(""" DROP TABLE IF EXISTS $outputTableName;
@@ -335,7 +344,7 @@ String gridDistances(JdbcDataSource datasource, String input_polygons, String gr
                     if (geom) {
                         geom.setSRID(epsg)
                         PreparedGeometry prepGEom = PreparedGeometryFactory.prepare(geom)
-                        IndexedFacetDistance indexedFacetDistance = new IndexedFacetDistance(geom)
+                        IndexedFacetDistance indexedFacetDistance = polygonsFacetDistance ?: new IndexedFacetDistance(geom)
                         datasource.eachRow(selectCells, [geom]) { cell ->
                             Geometry cell_geom = cell.the_geom
                             if (prepGEom.intersects(cell_geom.getCentroid())) {
@@ -360,7 +369,7 @@ String gridDistances(JdbcDataSource datasource, String input_polygons, String gr
                     if (geom) {
                         geom.setSRID(epsg)
                         PreparedGeometry prepGEom = PreparedGeometryFactory.prepare(geom)
-                        IndexedFacetDistance indexedFacetDistance = new IndexedFacetDistance(geom)
+                        IndexedFacetDistance indexedFacetDistance = polygonsFacetDistance ?: new IndexedFacetDistance(geom)
                         datasource.eachRow(selectCells, [geom]) { cell ->
                             Geometry cell_geom = cell.the_geom.getCentroid()
                             if (prepGEom.intersects(cell_geom)) {
