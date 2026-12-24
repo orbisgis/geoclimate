@@ -14,3 +14,5 @@
 - Grid indicators : add `LCZ_LOD_n` (n between 1 and 9) to the list of indicators, the `lcz_lod` parameter is removed (#973)
 - Grid indicators : add the LCZ of the 8 adjacent cells (`LCZ_PRIMARY_N`, `LCZ_PRIMARY_NE`...) with `LCZ_LOD_n`
 - Grid indicators : rename the `LCZ_WARM` and `LCZ_COOL` columns to `LCZ_URBAN` and `LCZ_NATURAL`
+- Update H2 to 2.6.260, H2GIS to 2.2.7 and OrbisData to 2.1.4
+
