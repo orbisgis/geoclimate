@@ -164,9 +164,9 @@ abstract class AbstractBDTopoWorkflow extends BDTopoUtils {
             def outputDataBase = outputParameters.database
             def outputFolder = outputParameters.folder
             deleteOutputData = outputParameters.get("delete")
-            if (!deleteOutputData) {
+            if (deleteOutputData == null) {
                 deleteOutputData = true
-            } else if (!deleteOutputData in Boolean) {
+            } else if (!(deleteOutputData in Boolean)) {
                 throw new Exception("The delete parameter must be a boolean value")
             }
             outputSRID = outputParameters.get("srid")

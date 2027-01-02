@@ -233,9 +233,9 @@ Map workflow(def input) throws Exception {
 
     def downloadAllOSMData = inputParameters.get("all")
 
-    if (!downloadAllOSMData) {
+    if (downloadAllOSMData == null) {
         downloadAllOSMData = true
-    } else if (!downloadAllOSMData in Boolean) {
+    } else if (!(downloadAllOSMData in Boolean)) {
         throw new Exception("The all parameter must be a boolean value")
     }
 
@@ -309,9 +309,9 @@ Map workflow(def input) throws Exception {
         def outputDataBase = outputParameter.get("database")
         def outputFolder = outputParameter.get("folder")
         deleteOutputData = outputParameter.get("delete")
-        if (!deleteOutputData) {
+        if (deleteOutputData == null) {
             deleteOutputData = true
-        } else if (!deleteOutputData in Boolean) {
+        } else if (!(deleteOutputData in Boolean)) {
             throw new Exception("The delete parameter must be a boolean value")
         }
         outputSRID = outputParameter.get("srid")
