@@ -557,4 +557,26 @@ abstract class WorkflowAbstractTest {
         h2gis.deleteClose()
     }
 
+    @Test
+    void testDeleteOutputFilesParameter() {
+        File outputFolder = new File(getDBFolderPath(), "deleteOutputFiles")
+        outputFolder.mkdirs()
+        [true, false].each { delete ->
+            BDTopo.workflow([
+                    "geoclimatedb": [
+                            "folder": getDBFolderPath(),
+                            "name"  : "testDeleteOutputFilesParameter;AUTO_SERVER=TRUE",
+                            "delete": true
+                    ],
+                    "input"       : [
+                            "folder"   : getDataFolderPath(),
+                            "locations": [getInseeCode()]],
+                    "output"      : [
+                            "folder": ["path": outputFolder.absolutePath, "tables": ["zone"]],
+                            "delete": delete],
+                    "parameters"  : ["distance": 0, "rsu_indicators": ["indicatorUse": ["LCZ"]]]
+            ], getVersion())
+            assertNotNull(getResultFiles(outputFolder.absolutePath)["zone"])
+        }
+    }
 }
